@@ -74,6 +74,8 @@ tr.cur td{color:var(--mut);font-style:italic}
 .adm{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:18px 0 0}
 .adm button{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--pr);color:#fff}
 .adm button.sec{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.b2{border:1px solid var(--bd);background:var(--bg);color:var(--tx);border-radius:12px;padding:12px;font:inherit;font-weight:800;font-size:15px;cursor:pointer}
+.ondot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-inline-end:6px}
 .msg{max-width:420px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:26px}
 .spin{width:34px;height:34px;margin:14px auto;border:4px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -98,6 +100,20 @@ const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני'
 const mName=k=>MON[+k.slice(5)-1]+' '+k.slice(0,4);
 const dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(2,4);
 let D=null,KEY='';
+/* כניסות ומחוברים: כתובת הסקריפט של הוועד (vaad-script.gs). ריק = כבוי */
+const API='';
+let DEV=lg('vaad_dev');if(!DEV){DEV=(Math.random().toString(36).slice(2,12)+Date.now().toString(36));lp('vaad_dev',DEV)}
+const UA=navigator.userAgent,DEVN=/iPhone/.test(UA)?'אייפון':/iPad/.test(UA)?'אייפד':/Android/.test(UA)?'אנדרואיד':/Windows/.test(UA)?'מחשב Windows':/Mac/.test(UA)?'מחשב Mac':'מחשב';
+function hit(leave){if(!API||ADMIN||!lg('vaad_me'))return;const b=JSON.stringify({a:'hit',id:DEV,n:lg('vaad_me'),dev:DEVN,leave:!!leave});
+  if(leave){try{navigator.sendBeacon(API,b)}catch(e){}return}fetch(API,{method:'POST',body:b}).catch(()=>{})}
+let hitT=0;function startHits(){if(hitT||!API||ADMIN)return;hit();hitT=setInterval(()=>{if(document.visibilityState!=='hidden')hit()},45000);
+  document.addEventListener('visibilitychange',()=>document.visibilityState==='visible'?hit():hit(true))}
+/* פעם ראשונה במכשיר: מי אתה (כדי שהוועד יידע מי צפה) */
+function askMe(){$('M').innerHTML=`<div class="msg"><h2>👋 מי אתה?</h2><p class="note">בחר את השם שלך. הוועד רואה מי נכנס ללוח ומתי.</p>
+  <div class="cards" style="grid-template-columns:1fr 1fr">${D.tenants.map(t=>`<button class="b2" onclick="setMe('${esc(t.n).replace(/'/g,'')}')">${esc(t.n)}</button>`).join('')}</div>
+  <p style="margin-top:12px"><input id="meIn" placeholder="שם אחר" maxlength="30" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit;text-align:center"></p>
+  <div class="adm"><button onclick="const v=$('meIn').value.trim();if(v)setMe(v)">המשך</button></div></div>`}
+function setMe(n){lp('vaad_me',n);route();startHits()}
 
 function msg(h){$('M').innerHTML=`<div class="msg">${h}</div>`}
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
@@ -114,7 +130,7 @@ async function load(){
   let o;try{o=await fetch('vaad-data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json())}
   catch(e){msg('<h2>🏢 לוח ועד הבית</h2><p>אין חיבור לאינטרנט. נסה שוב בעוד רגע.</p>');return}
   try{D=await decrypt(o,KEY)}catch(e){msg(`<h2>🏢 לוח ועד הבית</h2><p>הקישור כבר לא בתוקף. בקש מהוועד את הקישור החדש.</p>${ADMIN?keyForm():''}`);return}
-  document.title=D.title;route();
+  document.title=D.title;if(API&&!ADMIN&&!lg('vaad_me'))return askMe();route();startHits();
 }
 function keyForm(){return `<p style="margin-top:16px"><input id="kIn" placeholder="הדבק כאן את הקישור" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit"></p><div class="adm"><button onclick="setKey()">פתיחה</button></div>`}
 function setKey(){const v=$('kIn').value.trim(),m=/k=([\w-]+)/.exec(v);lp('vaad_key',m?m[1]:v);load()}
@@ -140,7 +156,23 @@ function head(){
     <div class="st"><span>⚠️ סה״כ חובות דיירים</span><b>${ils(-D.tenants.filter(t=>t.bal<-0.5).reduce((s,t)=>s+t.bal,0))}</b></div>
   </div>`;
 }
-function tabs(v){return `<div class="tabs"><button class="${v==='t'?'on':''}" onclick="location.hash=''">🏠 דיירים</button><button class="${v==='e'?'on':''}" onclick="location.hash='ex'">📤 הוצאות</button></div>`}
+function tabs(v){return `<div class="tabs"><button class="${v==='t'?'on':''}" onclick="location.hash=''">🏠 דיירים</button><button class="${v==='e'?'on':''}" onclick="location.hash='ex'">📤 הוצאות</button>${ADMIN?`<button class="${v==='i'?'on':''}" onclick="location.hash='in'">👥 כניסות</button>`:''}</div>`}
+function ago(t,now){const m=Math.round((now-t)/60000);if(m<1)return'עכשיו';if(m<60)return'לפני '+m+' דק׳';const h=Math.round(m/60);if(h<24)return'לפני '+h+' שע׳';const d=Math.round(h/24);return d===1?'אתמול':'לפני '+d+' ימים'}
+const when=t=>new Date(t).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+let INS=null,insT=0;
+async function loadIns(){if(!API)return;let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify({a:'list',admin:sessionStorage.getItem('hub_admin')||lg('hub_admin')})}).then(r=>r.json())}catch(e){r={ok:false,error:'net'}}
+  INS=r;if(location.hash==='#in')route();clearTimeout(insT);insT=setTimeout(loadIns,30000)}
+function viewIns(){
+  if(!API)return tabs('i')+'<div class="card"><h2>👥 כניסות</h2><p class="note">עוד לא מחובר לסקריפט. אחרי שתתקין את vaad-script.gs ותשלח את הכתובת, זה יופיע כאן.</p></div>';
+  if(!INS){loadIns();return tabs('i')+'<div class="card"><div class="spin"></div></div>'}
+  if(!INS.ok)return tabs('i')+`<div class="card"><p class="note">${INS.error==='password'||INS.error==='locked'?'הסיסמה הראשית בסקריפט לא תואמת. בדוק את ADMIN_PASSWORD.':'אין חיבור לסקריפט כרגע.'}</p></div>`;
+  const N=INS.now,on=INS.online,devs=INS.devs.sort((a,b)=>b.l-a.l),seen=new Set(devs.map(x=>x.n));
+  const never=D.tenants.filter(t=>!seen.has(t.n)).map(t=>esc(t.n));
+  return tabs('i')+`<div class="card"><h2><span class="ondot"></span>מחוברים עכשיו (${on.length})</h2>${on.length?on.map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${esc(x.n||'ללא שם')}</b> · <small style="color:var(--mut)">${esc(x.d)} · מחובר ${ago(x.s,N).replace('לפני ','')}</small></div>`).join(''):'<p class="note" style="margin:0">אף אחד לא בלוח כרגע.</p>'}</div>
+  <div class="card"><h2>🕒 מי נכנס ומתי</h2><table><tr><th>שם</th><th>כניסה אחרונה</th><th class="n">כניסות</th></tr>${devs.map(x=>`<tr><td><b>${esc(x.n||'ללא שם')}</b><br><small style="color:var(--mut)">${esc(x.d)} · ראשונה ${when(x.f)}</small></td><td>${ago(x.l,N)}<br><small style="color:var(--mut)">${when(x.l)}</small></td><td class="n">${x.c}</td></tr>`).join('')||'<tr><td colspan="3" class="note">עוד אף אחד לא נכנס.</td></tr>'}</table>
+  ${never.length?`<p class="note" style="margin:10px 0 0">עוד לא נכנסו: ${never.join(', ')}</p>`:''}</div>
+  <div class="card"><h2>📜 כניסות אחרונות</h2>${INS.log.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd);font-size:14px">${when(x.t)} · <b>${esc(x.n||'ללא שם')}</b> <small style="color:var(--mut)">${esc(x.d)}</small></div>`).join('')||'<p class="note">אין עדיין.</p>'}</div>`;
+}
 function feeNote(){return D.fees.map((f,i)=>`${ils(f.v)} לחודש ${i?'מ'+mName(f.f):'מ'+mName(f.f)}${D.fees[i+1]?' עד '+mName(prevM(D.fees[i+1].f)):''}`).join(' · ')}
 function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}return y+'-'+String(mo).padStart(2,'0')}
 
@@ -188,7 +220,7 @@ function share(){const t=`שלום לדיירי ${D.title} 👋\nזה לוח ו�
 function goHome(){try{sessionStorage.removeItem('gate_vaad')}catch(e){}location.href='./'}
 function route(){
   if(!D)return;const h=location.hash.slice(1);
-  const body=h==='ex'?viewEx():h.startsWith('t-')?viewTenant(h.slice(2)):viewTenants();
+  const body=h==='ex'?viewEx():h==='in'&&ADMIN?viewIns():h.startsWith('t-')?viewTenant(h.slice(2)):viewTenants();
   $('M').innerHTML=head()+body+adminBar()+'</div>';
 }
 addEventListener('hashchange',()=>{if(/^#k=/.test(location.hash))return load();route();scrollTo(0,0)});
