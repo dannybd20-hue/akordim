@@ -217,14 +217,37 @@ function viewEx(){
 function adminBar(){
   if(!ADMIN)return '';
   const un=D.unknown.length?`<div class="card"><h2>❓ העברות שלא זוהו (רק אתה רואה)</h2>${D.unknown.map(u=>`<div>${dd(u.d)} · ${ils(u.a)} · ${esc(u.f)}</div>`).join('')}</div>`:'';
-  return un+`<div class="adm"><button onclick="share()">📤 שליחת הקישור לדיירים</button><button class="sec" onclick="copyLink()">🔗 העתקת הקישור</button><button class="sec" onclick="goHome()">🏠 לאפליקציות</button></div>`;
+  return un+`<div class="adm"><button onclick="location.hash='msg'" style="background:#25d366">📋 הודעת חובות לוואטסאפ</button><button onclick="share()">📤 שליחת הקישור לדיירים</button><button class="sec" onclick="copyLink()">🔗 העתקת הקישור</button><button class="sec" onclick="goHome()">🏠 לאפליקציות</button></div>`;
 }
+function debtMsg(withLink){
+  const ils2=n=>Math.round(n).toLocaleString('he-IL')+' ₪';
+  const T=[...D.tenants].sort((a,b)=>a.bal-b.bal),debt=T.filter(t=>t.bal<-0.5),ok=T.filter(t=>Math.abs(t.bal)<=0.5),cr=T.filter(t=>t.bal>0.5);
+  const tot=-debt.reduce((s,t)=>s+t.bal,0),fee=D.feeBy[D.asof.slice(0,7)]||D.fees[D.fees.length-1].v;
+  let m=`🏢 *${D.title}*\n📊 מצב תשלומי ועד הבית, נכון ל-${dd(D.asof)}\n`;
+  if(debt.length)m+=`\n🔴 *חובות:*\n`+debt.map(t=>`• ${t.n} – ${ils2(-t.bal)}`).join('\n')+`\n*סה״כ חובות: ${ils2(tot)}*\n`;
+  if(ok.length)m+=`\n✅ *מעודכנים:* ${ok.map(t=>t.n).join(', ')}\n`;
+  if(cr.length)m+=`\n💙 *שילמו מראש:* ${cr.map(t=>`${t.n} (${ils2(t.bal)})`).join(', ')}\n`;
+  m+=`\n💰 יתרה בחשבון הוועד: ${ils2(D.bal)}\n📅 דמי ועד: ${fee} ₪ לחודש\n`;
+  if(debt.length)m+=`\nמי שיש לו חוב – נא להסדיר בהעברה לחשבון הוועד. תודה! 🙏\n`;
+  if(withLink)m+=`\n👁️ פירוט מלא לכל דייר:\n${link()}`;
+  return m;
+}
+function viewMsg(){
+  const L=$('mLink')?$('mLink').checked:true;
+  return `<button class="back" onclick="location.hash=''">→ חזרה ללוח</button><div class="card"><h2>📋 הודעת חובות לוואטסאפ</h2>
+  <p class="note">ההודעה מתעדכנת לבד לפי הנתונים בלוח. אפשר לערוך את הטקסט לפני השליחה.</p>
+  <label style="display:flex;gap:8px;align-items:center;font-weight:700;margin-bottom:8px"><input type="checkbox" id="mLink" ${L?'checked':''} onchange="$('mTx').value=debtMsg(this.checked)" style="width:18px;height:18px"> לצרף קישור ללוח</label>
+  <textarea id="mTx" dir="rtl" style="width:100%;min-height:380px;border:1px solid var(--bd);border-radius:12px;padding:12px;font:inherit;font-size:15px;line-height:1.6;background:var(--bg);color:var(--tx)">${esc(debtMsg(L))}</textarea>
+  <div class="adm"><button onclick="copyMsg()">📋 העתקה</button><button onclick="location.href='https://wa.me/?text='+encodeURIComponent($('mTx').value)" style="background:#25d366">💬 שליחה בוואטסאפ</button></div></div>`;
+}
+function copyMsg(){const v=$('mTx').value;(navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>toast('ההודעה הועתקה ✓')).catch(()=>{$('mTx').select();document.execCommand('copy');toast('ההודעה הועתקה ✓')})}
 function link(){return location.href.split('#')[0].split('?')[0]+'#k='+KEY}
 function copyLink(){(navigator.clipboard?navigator.clipboard.writeText(link()):Promise.reject()).then(()=>toast('הקישור הועתק ✓')).catch(()=>prompt('העתק את הקישור:',link()))}
 function share(){const t=`שלום לדיירי ${D.title} 👋\nזה לוח ועד הבית: כמה כל אחד שילם, יתרות ולאן הלך הכסף.\nלצפייה בלבד:\n${link()}`;location.href='https://wa.me/?text='+encodeURIComponent(t)}
 function goHome(){try{sessionStorage.removeItem('gate_vaad')}catch(e){}location.href='./'}
 function route(){
   if(!D)return;const h=location.hash.slice(1);
+  if(h==='msg'&&ADMIN){$('M').innerHTML=head()+viewMsg()+'</div>';return}
   const body=h==='ex'?viewEx():h==='in'&&ADMIN?viewIns():h.startsWith('t-')?viewTenant(h.slice(2)):viewTenants();
   $('M').innerHTML=head()+body+adminBar()+'</div>';
 }
