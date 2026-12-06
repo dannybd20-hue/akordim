@@ -99,9 +99,10 @@ function setKey(){const v=$('kIn').value.trim(),m=/k=([\w-]+)/.exec(v);lp('vaad_
 
 /* חישוב לכל דייר: חיוב לפי חודש, תשלומים לפי חודש, יתרה מצטברת */
 function ledger(t){
-  const allM=Object.keys(D.feeBy).sort(),charged=new Set(D.months);let run=0;
-  return allM.map(m=>{const ch=charged.has(m)?D.feeBy[m]:0;const P=t.pay.filter(p=>p.d.slice(0,7)===m);const pd=P.reduce((s,p)=>s+p.a,0);run+=pd-ch;
-    return {m,ch,pd,run,cur:!charged.has(m),notes:P.filter(p=>p.f).map(p=>p.f)}});
+  const fr=t.from||D.start,allM=Object.keys(D.feeBy).sort().filter(m=>m>=fr),charged=new Set(D.months);let run=-(t.open||0);
+  const R=t.open?[{m:'',open:1,ch:t.open,pd:0,run,notes:[t.openf]}]:[];
+  return R.concat(allM.map(m=>{const ch=charged.has(m)?D.feeBy[m]:0;const P=t.pay.filter(p=>p.d.slice(0,7)===m);const pd=P.reduce((s,p)=>s+p.a,0);run+=pd-ch;
+    return {m,ch,pd,run,cur:!charged.has(m),notes:P.filter(p=>p.f).map(p=>p.f)}}));
 }
 function cls(t){return t.nodata?'nd':t.bal<-0.5?'debt':t.bal>0.5?'cr':'ok'}
 function chip(t){return t.nodata?'<span class="chip nd">ממתין לעדכון</span>':t.bal<-0.5?`<span class="chip debt">חוב ${ils(-t.bal)}</span>`:t.bal>0.5?`<span class="chip cr">זכות ${ils(t.bal)}</span>`:'<span class="chip ok">✓ מעודכן</span>'}
@@ -129,7 +130,7 @@ function viewTenant(id){
   const t=D.tenants.find(x=>x.id===id);if(!t)return viewTenants();
   const back='<button class="back" onclick="location.hash=\'\'">→ חזרה לכל הדיירים</button>';
   if(t.nodata)return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2><p class="note">התשלומים של ${esc(t.n)} לא עוברים דרך חשבון הבנק של הוועד, ולכן עוד לא מופיעים כאן. הוועד יעדכן.</p></div>`;
-  const rows=ledger(t).reverse().map(r=>`<tr class="${r.cur?'cur':''}"><td>${mName(r.m)}${r.cur?' (עוד לא נגבה)':''}${r.notes.length?'<br><small style="color:var(--mut)">'+r.notes.map(esc).join(', ')+'</small>':''}</td><td class="n">${r.ch?ils(r.ch):'—'}</td><td class="n">${r.pd?ils(r.pd):'—'}</td><td class="n ${r.run<-0.5?'neg':r.run>0.5?'pos':''}">${ils(r.run)}</td></tr>`).join('');
+  const rows=ledger(t).reverse().map(r=>`<tr class="${r.cur?'cur':''}"><td>${r.open?'חוב קודם':mName(r.m)}${r.cur?' (עוד לא נגבה)':''}${r.notes.length?'<br><small style="color:var(--mut)">'+r.notes.map(esc).join(', ')+'</small>':''}</td><td class="n">${r.ch?ils(r.ch):'—'}</td><td class="n">${r.pd?ils(r.pd):'—'}</td><td class="n ${r.run<-0.5?'neg':r.run>0.5?'pos':''}">${ils(r.run)}</td></tr>`).join('');
   const ex=t.extra.length?`<div class="card"><h2>➕ תשלומים מיוחדים</h2><table>${t.extra.map(x=>`<tr><td>${dd(x.d)}</td><td>${esc(x.f)}</td><td class="n">${ils(x.a)}</td></tr>`).join('')}</table><p class="note" style="margin:8px 0 0">לא נספרים כדמי ועד.</p></div>`:'';
   return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2>
     <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>חויב</span><b>${ils(t.owed)}</b></div><div class="st"><span>שילם</span><b>${ils(t.paid)}</b></div><div class="st"><span>${t.bal<0?'חוב':'יתרה'}</span><b>${ils(Math.abs(t.bal))}</b></div></div>

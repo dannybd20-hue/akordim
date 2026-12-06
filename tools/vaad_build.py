@@ -25,7 +25,9 @@ TENANTS = [
     ('weid', 'וויד'), ('lubenberg', 'לובנברג'), ('porush', 'פורוש'), ('sabarsov', 'סברסוב'),
     ('kantor', 'קנטור'), ('rosenfeld', 'רוזנפלד'), ('karmi', 'כרמי'), ('ziner', 'אילן זינר'),
 ]
-NODATA = {'karmi'}
+NODATA = set()
+# דייר שהחשבון שלו נפתח מיתרה קודמת: (מאיזה חודש נגבה, חוב פתיחה, הסבר)
+OPENING = {'karmi': ('2025-11', 600, 'חוב קודם לפי טבלת הוועד, עד אוקטובר 2025')}
 
 # הוראות קבע בלי שם בדף הבנק: לפי מספר האסמכתה
 REF = {'4523274': 'porush', '4695985': 'porush', '4899726': 'porush',
@@ -128,8 +130,10 @@ def build(path):
         x = T[i]
         x['pay'].sort(key=lambda p: p['d'])
         x['paid'] = round(sum(p['a'] for p in x['pay']), 2)
-        x['owed'] = owed
-        x['bal'] = round(x['paid'] - owed, 2)   # שלילי = חוב, חיובי = זכות
+        fr, op, opf = OPENING.get(i, (START, 0, ''))
+        x['from'], x['open'], x['openf'] = fr, op, opf
+        x['owed'] = op + sum(fee(m) for m in charged if m >= fr)
+        x['bal'] = round(x['paid'] - x['owed'], 2)   # שלילי = חוב, חיובי = זכות
         tenants.append(x)
     inc = sum(t['inn'] for t in tx if t['d'][:7] >= START)
     out = sum(t['out'] for t in tx if t['d'][:7] >= START)
