@@ -25,7 +25,7 @@ TENANTS = [
     ('weid', 'וויד'), ('lubenberg', 'לובנברג'), ('porush', 'פורוש'), ('sabarsov', 'סברסוב'),
     ('kantor', 'קנטור'), ('rosenfeld', 'רוזנפלד'), ('karmi', 'כרמי'), ('ziner', 'אילן זינר'),
 ]
-NODATA = {'karmi', 'ziner'}
+NODATA = {'karmi'}
 
 # הוראות קבע בלי שם בדף הבנק: לפי מספר האסמכתה
 REF = {'4523274': 'porush', '4695985': 'porush', '4899726': 'porush',
