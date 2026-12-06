@@ -175,7 +175,7 @@ function viewIns(){
   ${never.length?`<p class="note" style="margin:10px 0 0">עוד לא נכנסו: ${never.join(', ')}</p>`:''}</div>
   <div class="card"><h2>📜 כניסות אחרונות</h2>${INS.log.map(x=>`<div style="padding:5px 0;border-bottom:1px solid var(--bd);font-size:14px">${when(x.t)} · <b>${esc(x.n||'ללא שם')}</b> <small style="color:var(--mut)">${esc(x.d)}</small></div>`).join('')||'<p class="note">אין עדיין.</p>'}</div>`;
 }
-function feeNote(){return D.fees.map((f,i)=>`${ils(f.v)} לחודש ${i?'מ'+mName(f.f):'מ'+mName(f.f)}${D.fees[i+1]?' עד '+mName(prevM(D.fees[i+1].f)):''}`).join(' · ')}
+function feeNote(){return D.fees.map((f,i)=>{const n=D.fees[i+1],to=n?prevM(n.f):'';return `${ils(f.v)} ${!n?'מ'+mName(f.f):to===f.f?'ב'+mName(f.f):'מ'+mName(f.f)+' עד '+mName(to)}`}).join(' · ')}
 function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}return y+'-'+String(mo).padStart(2,'0')}
 
 function lvl(t){return t.nodata?'nd':t.bal<-1000?'big':t.bal<-0.5?'mid':t.bal>0.5?'cr':'ok'}
