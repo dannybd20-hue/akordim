@@ -113,7 +113,10 @@ function askMe(){$('M').innerHTML=`<div class="msg"><h2>👋 מי אתה?</h2><p
   <div class="cards" style="grid-template-columns:1fr 1fr">${D.tenants.map(t=>`<button class="b2" onclick="setMe('${esc(t.n).replace(/'/g,'')}')">${esc(t.n)}</button>`).join('')}</div>
   <p style="margin-top:12px"><input id="meIn" placeholder="שם אחר" maxlength="30" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit;text-align:center"></p>
   <div class="adm"><button onclick="const v=$('meIn').value.trim();if(v)setMe(v)">המשך</button></div></div>`}
-function setMe(n){lp('vaad_me',n);route();startHits()}
+function setMe(n){$('M').innerHTML=`<div class="msg"><h2>${esc(n)}</h2><p class="note">מי אתה במשפחה?</p>
+  <div class="cards" style="grid-template-columns:1fr 1fr"><button class="b2" onclick="meDone('${esc(n).replace(/'/g,'')}','בעל')">👨 הבעל</button><button class="b2" onclick="meDone('${esc(n).replace(/'/g,'')}','אישה')">👩 האישה</button></div>
+  <div class="adm"><button class="sec" onclick="askMe()">→ חזרה</button></div></div>`}
+function meDone(n,w){lp('vaad_me',n+' · '+w);route();startHits()}
 
 function msg(h){$('M').innerHTML=`<div class="msg">${h}</div>`}
 function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
@@ -168,7 +171,7 @@ function viewIns(){
   if(!API)return tabs('i')+'<div class="card"><h2>👥 כניסות</h2><p class="note">עוד לא מחובר לסקריפט. אחרי שתתקין את vaad-script.gs ותשלח את הכתובת, זה יופיע כאן.</p></div>';
   if(!INS){loadIns();return tabs('i')+'<div class="card"><div class="spin"></div></div>'}
   if(!INS.ok)return tabs('i')+`<div class="card"><p class="note">${INS.error==='password'?'הסיסמה הראשית בסקריפט לא תואמת. בדוק את ADMIN_PASSWORD ושפרסת גרסה חדשה.':INS.error==='locked'?'🔒 היו כמה ניסיונות עם סיסמה לא נכונה, והסקריפט נעול ל-15 דקות. נסה שוב אחר כך.':INS.error==='nopw'?'במכשיר הזה לא שמורה הסיסמה הראשית. צא מהאפליקציה (🔒 יציאה) והיכנס שוב עם הסיסמה הראשית.':'אין חיבור לסקריפט כרגע.'}</p><div class="adm"><button onclick="INS=null;route()">🔄 נסה שוב</button></div></div>`;
-  const N=INS.now,on=INS.online,devs=INS.devs.sort((a,b)=>b.l-a.l),seen=new Set(devs.map(x=>x.n));
+  const N=INS.now,on=INS.online,devs=INS.devs.sort((a,b)=>b.l-a.l),seen=new Set(devs.map(x=>(x.n||'').split(' · ')[0]));
   const never=D.tenants.filter(t=>!seen.has(t.n)).map(t=>esc(t.n));
   return tabs('i')+`<div class="card"><h2><span class="ondot"></span>מחוברים עכשיו (${on.length})</h2>${on.length?on.map(x=>`<div style="padding:6px 0;border-bottom:1px solid var(--bd)"><b>${esc(x.n||'ללא שם')}</b> · <small style="color:var(--mut)">${esc(x.d)} · מחובר ${ago(x.s,N).replace('לפני ','')}</small></div>`).join(''):'<p class="note" style="margin:0">אף אחד לא בלוח כרגע.</p>'}</div>
   <div class="card"><h2>🕒 מי נכנס ומתי</h2><table><tr><th>שם</th><th>כניסה אחרונה</th><th class="n">כניסות</th></tr>${devs.map(x=>`<tr><td><b>${esc(x.n||'ללא שם')}</b><br><small style="color:var(--mut)">${esc(x.d)} · ראשונה ${when(x.f)}</small></td><td>${ago(x.l,N)}<br><small style="color:var(--mut)">${when(x.l)}</small></td><td class="n">${x.c}</td></tr>`).join('')||'<tr><td colspan="3" class="note">עוד אף אחד לא נכנס.</td></tr>'}</table>
