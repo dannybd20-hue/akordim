@@ -56,6 +56,11 @@ CREDITS = [
     ('karmi', '2025-09', 4950, 'תשלום ב-22/09/2025 (לא דרך הבנק)'),
 ]
 
+# העברות שכבר בוצעו ועוד לא מופיעות בקובץ הבנק. אם יופיעו בקובץ חדש (אותו תאריך וסכום) – לא נספרות פעמיים
+MANUAL_PAY = [
+    ('bendavid', '2026-12-06', 275, 'העברה בלאומי, אסמכתא 129091'),
+]
+
 # הוצאות: קטגוריה לפי מילים בתיאור
 CATS = [('מורדכייב', 'שטיפת הבניין'), ('דניאל בן', 'חשבון חשמל'),  # לפי הוועד: כל ההעברות אליהם
         ('שינדלר', 'מעלית – שינדלר'), ('מעלית', 'מעלית – בדיקות'), ('ניקיון', 'שטיפת הבניין'), ('ניקוי', 'שטיפת הבניין'),
@@ -132,6 +137,9 @@ def build(path):
             txt = t['desc'] + ' ' + t['info']
             cat = next((c for k, c in CATS if k in txt), 'אחר')
             ex.append(dict(d=t['d'], a=t['out'], c=cat, f=clean(t['info']) or t['desc']))
+    for i, dt, a, f in MANUAL_PAY:
+        if not any(p['d'] == dt and p['a'] == a for p in T[i]['pay']):
+            T[i]['pay'].append(dict(d=dt, a=a, f=f))
     for i, mo, a, f in CREDITS:
         T[i]['pay'].append(dict(d=mo + ('-22' if i == 'karmi' else '-28'), a=a, f=f, cr=1))
     owed = sum(fee(m) for m in charged)
