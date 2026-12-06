@@ -101,7 +101,7 @@ const mName=k=>MON[+k.slice(5)-1]+' '+k.slice(0,4);
 const dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(2,4);
 let D=null,KEY='';
 /* כניסות ומחוברים: כתובת הסקריפט של הוועד (vaad-script.gs). ריק = כבוי */
-const API='';
+const API='https://script.google.com/macros/s/AKfycbzEpk9RFBTSBI5sNsJ_IgbqEVscaDUbA0l04eFRYiHG80ztJA7-0EnNINfChG9gQo-V/exec';
 let DEV=lg('vaad_dev');if(!DEV){DEV=(Math.random().toString(36).slice(2,12)+Date.now().toString(36));lp('vaad_dev',DEV)}
 const UA=navigator.userAgent,DEVN=/iPhone/.test(UA)?'אייפון':/iPad/.test(UA)?'אייפד':/Android/.test(UA)?'אנדרואיד':/Windows/.test(UA)?'מחשב Windows':/Mac/.test(UA)?'מחשב Mac':'מחשב';
 function hit(leave){if(!API||ADMIN||!lg('vaad_me'))return;const b=JSON.stringify({a:'hit',id:DEV,n:lg('vaad_me'),dev:DEVN,leave:!!leave});
