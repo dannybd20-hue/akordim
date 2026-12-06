@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""בונה את נתוני לוח ועד הבית (vaad.html) מקובץ תנועות בנק לאומי (xlsx).
+
+שימוש:
+  VAAD_KEY=<מפתח הקישור> python3 -I tools/vaad_build.py <bank.xlsx> vaad-data.json [preview.json]
+
+הנתונים נשמרים מוצפנים (AES-GCM, מפתח שנגזר ב-PBKDF2 מהמפתח שבקישור),
+כך שבמאגר הציבורי יושב רק טקסט מוצפן. רק מי שיש לו את הקישור המלא יכול לקרוא.
+אין כאן מספרי חשבון: הם נמחקים מהתיאורים לפני ההצפנה.
+"""
+import base64, collections, datetime, json, os, re, sys
+
+import openpyxl
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+TITLE = 'ועד בית יונה בן אמיתי 7'
+START = '2024-10'                     # החודש הראשון שנגבה
+FEES = [('2024-10', 300), ('2026-01', 200)]  # (מאיזה חודש, דמי ועד לחודש)
+
+# הדיירים. id קבוע, n = השם שמוצג. nodata = עוד אין נתוני תשלום (משלם לא דרך הבנק)
+TENANTS = [
+    ('elbaz', 'אלבז'), ('bendavid', 'בן דוד'), ('david', 'דיויד'), ('hefner', 'הפנר'),
+    ('weid', 'וויד'), ('lubenberg', 'לובנברג'), ('porush', 'פורוש'), ('sabarsov', 'סברסוב'),
+    ('kantor', 'קנטור'), ('rosenfeld', 'רוזנפלד'), ('karmi', 'כרמי'), ('ziner', 'אילן זינר'),
+]
+NODATA = {'karmi', 'ziner'}
+
+# הוראות קבע בלי שם בדף הבנק: לפי מספר האסמכתה
+REF = {'4523274': 'porush', '4695985': 'porush', '4899726': 'porush',
+       '4612851': 'david', '4687891': 'david', '4758309': 'david', '4794712': 'david', '4960397': 'david',
+       '4603532': 'hefner', '4605497': 'hefner', '4764572': 'hefner', '4871962': 'hefner',
+       '4628347': 'kantor', '4910192': 'kantor', '5043422': 'kantor'}
+# מילים בשם המעביר (הסדר חשוב: "אליהו מרדכי" משלם עבור דיויד)
+KW = [('אליהו מרדכי', 'david'), ('וויד', 'weid'), ('בן דוד', 'bendavid'), ('בן-דוד', 'bendavid'),
+      ('לובנברג', 'lubenberg'), ('פורוש', 'porush'), ('רוזנפלד', 'rosenfeld'), ('סברסוב', 'sabarsov'),
+      ('אלבז', 'elbaz'), ('קנטור', 'kantor'), ('קנטו', 'kantor'), ('הפנר', 'hefner')]
+
+# זיכויים שלא עברו בבנק (מהטבלה של הוועד)
+CREDITS = [
+    ('bendavid', '2025-10', 350, 'זיכוי: תשלום למעלית מהכיס'),
+    ('weid', '2025-10', 607, 'זיכוי: ציוד לוועד'),
+    ('lubenberg', '2025-10', 900, 'זיכוי: שטיפת הבניין'),
+]
+
+# הוצאות: קטגוריה לפי מילים בתיאור
+CATS = [('מורדכייב', 'שטיפת הבניין'), ('דניאל בן', 'חשבון חשמל'),  # לפי הוועד: כל ההעברות אליהם
+        ('שינדלר', 'מעלית – שינדלר'), ('מעלית', 'מעלית – בדיקות'), ('ניקיון', 'שטיפת הבניין'), ('ניקוי', 'שטיפת הבניין'),
+        ('צביע', 'צביעת הבניין'), ('צבע', 'צביעת הבניין'), ('שטיפ', 'שטיפת הבניין'),
+        ('חשמל', 'חשמל'), ('קולטים', 'תיקון קולטים'), ('עמל', 'עמלות בנק'), ('אורות', 'תאורה'),
+        ('שיק', "צ'קים")]
+
+
+def num(s):
+    s = str(s or '').replace('‎', '').replace(',', '').replace('₪', '').strip()
+    return round(float(s), 2) if s else 0.0
+
+
+def clean(info):
+    info = re.sub(r'\s*\d{2}-\d{3}-\d{5,}', '', info or '')
+    info = re.sub(r'\(הערת לקוח\)', '', info)
+    return re.sub(r'\s+', ' ', info).replace('העברה מאת: ', '').replace('העברה אל: ', '').strip()
+
+
+def months(a, b):
+    y, m = map(int, a.split('-'))
+    out = []
+    while f'{y:04d}-{m:02d}' <= b:
+        out.append(f'{y:04d}-{m:02d}')
+        m += 1
+        if m > 12: y, m = y + 1, 1
+    return out
+
+
+def fee(mo):
+    f = 0
+    for since, v in FEES:
+        if mo >= since: f = v
+    return f
+
+
+def read_bank(path):
+    ws = openpyxl.load_workbook(path, data_only=True).active
+    bal, asof, tx = None, None, []
+    for r in ws.iter_rows(values_only=True):
+        if bal is None and r[2] and re.match(r'\d\d/\d\d/\d{4}', str(r[2])) and r[0] and '₪' in str(r[0]):
+            bal, asof = num(r[0]), str(r[2])
+        if not r[0] or not re.match(r'\d\d/\d\d/\d{4}$', str(r[0])) or r[2] is None: continue
+        d, m, y = str(r[0]).split('/')
+        tx.append(dict(d=f'{y}-{m}-{d}', desc=str(r[2]).strip(), ref=str(r[3] or ''),
+                       out=num(r[4]), inn=num(r[5]), info=str(r[8] or '')))
+    tx.sort(key=lambda t: t['d'])
+    d, m, y = asof.split('/')
+    return tx, bal, f'{y}-{m}-{d}'
+
+
+def build(path):
+    tx, bal, asof = read_bank(path)
+    last = (datetime.date.fromisoformat(asof).replace(day=1) - datetime.timedelta(days=1)).strftime('%Y-%m')
+    charged = months(START, last)  # נגבה עד החודש האחרון שהסתיים
+    T = {i: dict(id=i, n=n, pay=[], extra=[], nodata=i in NODATA) for i, n in TENANTS}
+    unknown, ex = [], []
+    for t in tx:
+        if t['d'][:7] < START: continue
+        if t['inn']:
+            who = REF.get(t['ref']) if t['desc'] == 'הוראת קבע' else None
+            if not who:
+                for k, v in KW:
+                    if k in t['info']: who = v; break
+            if not who:
+                unknown.append(dict(d=t['d'], a=t['inn'], f=clean(t['info']) or t['desc'])); continue
+            note = clean(t['info'])
+            # השתתפות בתיקון הקולטים (נוב׳-דצמ׳ 2025) לא נחשבת לדמי ועד
+            if t['inn'] in (416, 417) and t['d'][:7] in ('2025-11', '2025-12'):
+                T[who]['extra'].append(dict(d=t['d'], a=t['inn'], f='השתתפות בתיקון קולטים'))
+            else:
+                T[who]['pay'].append(dict(d=t['d'], a=t['inn']))
+        if t['out']:
+            txt = t['desc'] + ' ' + t['info']
+            cat = next((c for k, c in CATS if k in txt), 'אחר')
+            ex.append(dict(d=t['d'], a=t['out'], c=cat, f=clean(t['info']) or t['desc']))
+    for i, mo, a, f in CREDITS:
+        T[i]['pay'].append(dict(d=mo + '-28', a=a, f=f, cr=1))
+    owed = sum(fee(m) for m in charged)
+    tenants = []
+    for i, _ in TENANTS:
+        x = T[i]
+        x['pay'].sort(key=lambda p: p['d'])
+        x['paid'] = round(sum(p['a'] for p in x['pay']), 2)
+        x['owed'] = owed
+        x['bal'] = round(x['paid'] - owed, 2)   # שלילי = חוב, חיובי = זכות
+        tenants.append(x)
+    inc = sum(t['inn'] for t in tx if t['d'][:7] >= START)
+    out = sum(t['out'] for t in tx if t['d'][:7] >= START)
+    return dict(title=TITLE, asof=asof, bal=bal, start=START, last=last,
+                fees=[dict(f=a, v=b) for a, b in FEES], months=charged,
+                feeBy={m: fee(m) for m in months(START, asof[:7])},
+                tenants=tenants, ex=ex[::-1], unknown=unknown,
+                inc=round(inc, 2), out=round(out, 2))
+
+
+def encrypt(obj, key):
+    salt, iv = os.urandom(16), os.urandom(12)
+    k = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=200000).derive(key.encode())
+    ct = AESGCM(k).encrypt(iv, json.dumps(obj, ensure_ascii=False).encode(), None)
+    b = lambda x: base64.b64encode(x).decode()
+    return dict(v=1, it=200000, salt=b(salt), iv=b(iv), ct=b(ct))
+
+
+if __name__ == '__main__':
+    key = os.environ.get('VAAD_KEY', '')
+    if len(key) < 16: sys.exit('VAAD_KEY חסר או קצר מדי')
+    data = build(sys.argv[1])
+    json.dump(encrypt(data, key), open(sys.argv[2], 'w'))
+    if len(sys.argv) > 3: json.dump(data, open(sys.argv[3], 'w'), ensure_ascii=False, indent=1)
+    for t in data['tenants']:
+        print(f"{t['n']:<10} שילם {t['paid']:>8.0f}  חויב {t['owed']:>6.0f}  יתרה {t['bal']:>8.0f}" + ('  (אין נתונים)' if t['nodata'] else ''))
+    print('לא זוהו:', data['unknown'])
+    print('יתרה בבנק', data['bal'], 'נכון ל', data['asof'], 'חודשים', data['months'][0], '-', data['last'])

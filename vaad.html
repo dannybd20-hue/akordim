@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ועד הבית</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0f3d5e">
+<link rel="icon" href="icons/apps-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800;900&family=Rubik:wght@600;800;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f8;--card:#fff;--tx:#0f172a;--mut:#64748b;--bd:#e2e8f0;--pr:#0f3d5e;--ac:#0ea5a4;--red:#dc2626;--redb:#fee2e2;--grn:#15803d;--grnb:#dcfce7;--amb:#b45309;--ambb:#fef3c7}
+@media (prefers-color-scheme:dark){:root{--bg:#020617;--card:#0f172a;--tx:#f1f5f9;--mut:#94a3b8;--bd:#1e293b;--redb:#450a0a;--grnb:#052e16;--ambb:#451a03;--red:#f87171;--grn:#4ade80;--amb:#fbbf24}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:Heebo,system-ui,sans-serif;padding:0 0 40px}
+.hero{background:linear-gradient(135deg,#0f3d5e,#0e7490);color:#fff;padding:26px 18px 64px;text-align:center}
+.hero h1{margin:0;font:900 26px/1.2 Rubik,Heebo,sans-serif}
+.hero p{margin:8px 0 0;opacity:.85;font-size:14px;font-weight:500}
+.ro{display:inline-block;margin-top:10px;background:#ffffff26;border-radius:99px;padding:4px 12px;font-size:12px;font-weight:700}
+.wrap{max-width:900px;margin:-44px auto 0;padding:0 14px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:14px 12px;box-shadow:0 8px 24px #0f172a14;text-align:center}
+.st span{display:block;font-size:12.5px;color:var(--mut);font-weight:700}
+.st b{display:block;font:900 22px Rubik,Heebo,sans-serif;margin-top:4px;direction:ltr}
+.tabs{display:flex;gap:8px;margin:18px 0 12px;background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:5px}
+.tabs button{flex:1;border:0;background:none;font:inherit;font-weight:800;font-size:15px;color:var(--mut);padding:10px;border-radius:10px;cursor:pointer}
+.tabs button.on{background:var(--pr);color:#fff}
+.note{font-size:13px;color:var(--mut);margin:0 2px 12px;line-height:1.6}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.tn{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;cursor:pointer;text-align:start;font:inherit;color:inherit;position:relative;overflow:hidden}
+.tn::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c,#94a3b8)}
+.tn.debt{--c:var(--red)}.tn.ok{--c:var(--grn)}.tn.cr{--c:var(--ac)}.tn.nd{--c:#94a3b8}
+.tn h3{margin:0 0 8px;font:800 18px Rubik,Heebo,sans-serif}
+.chip{display:inline-block;border-radius:99px;padding:3px 10px;font-size:13px;font-weight:800}
+.chip.debt{background:var(--redb);color:var(--red)}.chip.ok{background:var(--grnb);color:var(--grn)}.chip.cr{background:#ccfbf1;color:#0f766e}.chip.nd{background:var(--ambb);color:var(--amb)}
+.tn small{display:block;color:var(--mut);margin-top:8px;font-size:12.5px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:12px}
+.card h2{margin:0 0 10px;font:800 18px Rubik,Heebo,sans-serif}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:12px;color:var(--mut);font-weight:700;text-align:start;padding:6px 4px;border-bottom:1px solid var(--bd)}
+td{padding:7px 4px;border-bottom:1px solid var(--bd)}
+td.n,th.n{text-align:left;direction:ltr;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.neg{color:var(--red);font-weight:800}td.pos{color:var(--grn);font-weight:800}
+tr.cur td{color:var(--mut);font-style:italic}
+.bar{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:14px}
+.bar b{width:130px;flex:none;font-weight:700}
+.bar i{display:block;height:12px;border-radius:6px;background:linear-gradient(90deg,#0e7490,#0ea5a4)}
+.bar span{direction:ltr;font-weight:800;white-space:nowrap}
+.mo{font-weight:900;color:var(--pr);padding:12px 0 2px;display:flex;justify-content:space-between}
+@media (prefers-color-scheme:dark){.mo{color:#7dd3fc}}
+.back{border:0;background:var(--card);border:1px solid var(--bd);color:var(--tx);font:inherit;font-weight:800;padding:9px 14px;border-radius:12px;cursor:pointer;margin-bottom:12px}
+.adm{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:18px 0 0}
+.adm button{border:0;border-radius:12px;padding:10px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--pr);color:#fff}
+.adm button.sec{background:var(--card);color:var(--tx);border:1px solid var(--bd)}
+.msg{max-width:420px;margin:60px auto;text-align:center;background:var(--card);border:1px solid var(--bd);border-radius:20px;padding:26px}
+.spin{width:34px;height:34px;margin:14px auto;border:4px solid var(--bd);border-top-color:var(--ac);border-radius:50%;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;display:none}
+@media (max-width:620px){.stats{grid-template-columns:1fr 1fr}.st b{font-size:19px}.grid{grid-template-columns:1fr 1fr}.tn h3{font-size:16px}.bar b{width:105px;font-size:13px}}
+</style>
+</head>
+<body>
+<div id="M"><div class="msg"><div class="spin"></div></div></div>
+<div class="toast" id="toast"></div>
+<script>
+/* לוח ועד הבית: לצפייה בלבד. אין כאן שום כפתור שמשנה נתונים.
+   הנתונים מוצפנים בקובץ vaad-data.json; המפתח מגיע בקישור (#k=...) ונשמר במכשיר.
+   החלק שאחרי # לא נשלח לשום שרת. העדכון נעשה רק אצל הוועד (tools/vaad_build.py). */
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lg=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
+const lp=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const ADMIN=(()=>{try{return sessionStorage.getItem('gate_vaad')==='1'}catch(e){return false}})();
+const ils=n=>(n<0?'-':'')+'₪'+Math.abs(Math.round(n)).toLocaleString('he-IL');
+const MON=['ינואר','פברואר','מרץ','אפריל','מאי','יוני','יולי','אוגוסט','ספטמבר','אוקטובר','נובמבר','דצמבר'];
+const mName=k=>MON[+k.slice(5)-1]+' '+k.slice(0,4);
+const dd=s=>s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(2,4);
+let D=null,KEY='';
+
+function msg(h){$('M').innerHTML=`<div class="msg">${h}</div>`}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(e._t);e._t=setTimeout(()=>e.style.display='none',2200)}
+const ub=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function decrypt(o,key){
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(key),'PBKDF2',false,['deriveKey']);
+  const k=await crypto.subtle.deriveKey({name:'PBKDF2',salt:ub(o.salt),iterations:o.it,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['decrypt']);
+  return JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:ub(o.iv)},k,ub(o.ct))));
+}
+async function load(){
+  const h=new URLSearchParams(location.hash.slice(1)).get('k');
+  if(h){KEY=h;lp('vaad_key',h);history.replaceState(null,'',location.pathname+location.search)}else KEY=lg('vaad_key');
+  if(!KEY){msg(`<h2>🏢 לוח ועד הבית</h2><p>כדי לצפות צריך את הקישור שנשלח מהוועד.<br>פתח אותו פעם אחת, ומאז הלוח ייפתח לבד במכשיר הזה.</p>${ADMIN?keyForm():''}`);return}
+  let o;try{o=await fetch('vaad-data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json())}
+  catch(e){msg('<h2>🏢 לוח ועד הבית</h2><p>אין חיבור לאינטרנט. נסה שוב בעוד רגע.</p>');return}
+  try{D=await decrypt(o,KEY)}catch(e){msg(`<h2>🏢 לוח ועד הבית</h2><p>הקישור כבר לא בתוקף. בקש מהוועד את הקישור החדש.</p>${ADMIN?keyForm():''}`);return}
+  document.title=D.title;route();
+}
+function keyForm(){return `<p style="margin-top:16px"><input id="kIn" placeholder="הדבק כאן את הקישור" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit"></p><div class="adm"><button onclick="setKey()">פתיחה</button></div>`}
+function setKey(){const v=$('kIn').value.trim(),m=/k=([\w-]+)/.exec(v);lp('vaad_key',m?m[1]:v);load()}
+
+/* חישוב לכל דייר: חיוב לפי חודש, תשלומים לפי חודש, יתרה מצטברת */
+function ledger(t){
+  const allM=Object.keys(D.feeBy).sort(),charged=new Set(D.months);let run=0;
+  return allM.map(m=>{const ch=charged.has(m)?D.feeBy[m]:0;const P=t.pay.filter(p=>p.d.slice(0,7)===m);const pd=P.reduce((s,p)=>s+p.a,0);run+=pd-ch;
+    return {m,ch,pd,run,cur:!charged.has(m),notes:P.filter(p=>p.f).map(p=>p.f)}});
+}
+function cls(t){return t.nodata?'nd':t.bal<-0.5?'debt':t.bal>0.5?'cr':'ok'}
+function chip(t){return t.nodata?'<span class="chip nd">ממתין לעדכון</span>':t.bal<-0.5?`<span class="chip debt">חוב ${ils(-t.bal)}</span>`:t.bal>0.5?`<span class="chip cr">זכות ${ils(t.bal)}</span>`:'<span class="chip ok">✓ מעודכן</span>'}
+
+function head(){
+  const known=D.tenants.filter(t=>!t.nodata),debt=known.filter(t=>t.bal<-0.5);
+  const asof=dd(D.asof);
+  return `<div class="hero"><h1>🏢 ${esc(D.title)}</h1><p>נכון ל-${asof} · לפי דפי הבנק של הוועד</p><span class="ro">👁️ לצפייה בלבד</span></div>
+  <div class="wrap"><div class="stats">
+    <div class="st"><span>💰 יתרה בחשבון</span><b>${ils(D.bal)}</b></div>
+    <div class="st"><span>📅 דמי ועד לחודש</span><b>${ils(D.feeBy[D.asof.slice(0,7)]||D.fees[D.fees.length-1].v)}</b></div>
+    <div class="st"><span>🏠 דיירים מעודכנים</span><b>${known.length-debt.length}/${known.length}</b></div>
+    <div class="st"><span>📤 הוצאות החודש האחרון</span><b>${ils(D.ex.filter(e=>e.d.slice(0,7)===D.last).reduce((s,e)=>s+e.a,0))}</b></div>
+  </div>`;
+}
+function tabs(v){return `<div class="tabs"><button class="${v==='t'?'on':''}" onclick="location.hash=''">🏠 דיירים</button><button class="${v==='e'?'on':''}" onclick="location.hash='ex'">📤 הוצאות</button></div>`}
+function feeNote(){return D.fees.map((f,i)=>`${ils(f.v)} לחודש ${i?'מ'+mName(f.f):'מ'+mName(f.f)}${D.fees[i+1]?' עד '+mName(prevM(D.fees[i+1].f)):''}`).join(' · ')}
+function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}return y+'-'+String(mo).padStart(2,'0')}
+
+function viewTenants(){
+  const L=D.tenants.map(t=>`<button class="tn ${cls(t)}" onclick="location.hash='t-${t.id}'"><h3>${esc(t.n)}</h3>${chip(t)}<small>${t.nodata?'התשלומים לא עוברים דרך הבנק':'שילם '+ils(t.paid)+' מתוך '+ils(t.owed)}</small></button>`).join('');
+  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. החיוב נספר עד ${mName(D.last)} (כולל). לחיצה על דייר מציגה פירוט לפי חודשים.</p><div class="grid">${L}</div>`;
+}
+function viewTenant(id){
+  const t=D.tenants.find(x=>x.id===id);if(!t)return viewTenants();
+  const back='<button class="back" onclick="location.hash=\'\'">→ חזרה לכל הדיירים</button>';
+  if(t.nodata)return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2><p class="note">התשלומים של ${esc(t.n)} לא עוברים דרך חשבון הבנק של הוועד, ולכן עוד לא מופיעים כאן. הוועד יעדכן.</p></div>`;
+  const rows=ledger(t).reverse().map(r=>`<tr class="${r.cur?'cur':''}"><td>${mName(r.m)}${r.cur?' (עוד לא נגבה)':''}${r.notes.length?'<br><small style="color:var(--mut)">'+r.notes.map(esc).join(', ')+'</small>':''}</td><td class="n">${r.ch?ils(r.ch):'—'}</td><td class="n">${r.pd?ils(r.pd):'—'}</td><td class="n ${r.run<-0.5?'neg':r.run>0.5?'pos':''}">${ils(r.run)}</td></tr>`).join('');
+  const ex=t.extra.length?`<div class="card"><h2>➕ תשלומים מיוחדים</h2><table>${t.extra.map(x=>`<tr><td>${dd(x.d)}</td><td>${esc(x.f)}</td><td class="n">${ils(x.a)}</td></tr>`).join('')}</table><p class="note" style="margin:8px 0 0">לא נספרים כדמי ועד.</p></div>`:'';
+  return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2>
+    <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>חויב</span><b>${ils(t.owed)}</b></div><div class="st"><span>שילם</span><b>${ils(t.paid)}</b></div><div class="st"><span>${t.bal<0?'חוב':'יתרה'}</span><b>${ils(Math.abs(t.bal))}</b></div></div>
+    <table><tr><th>חודש</th><th class="n">חיוב</th><th class="n">שולם</th><th class="n">מצטבר</th></tr>${rows}</table>
+    <p class="note" style="margin:10px 0 0">מצטבר: מינוס = חוב, פלוס = שולם מראש.</p></div>`+ex;
+}
+function viewEx(){
+  const by={};D.ex.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
+  const C=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=C[0]?C[0][1]:1;
+  const bars=C.map(([c,a])=>`<div class="bar"><b>${esc(c)}</b><i style="width:${Math.max(4,a/mx*100)}%"></i><span>${ils(a)}</span></div>`).join('');
+  const G=[];D.ex.forEach(e=>{const k=e.d.slice(0,7);let g=G[G.length-1];if(!g||g.k!==k)G.push(g={k,t:0,L:[]});g.t+=e.a;g.L.push(e)});
+  const list=G.map(g=>`<div class="mo"><span>${mName(g.k)}</span><span>${ils(g.t)}</span></div><table>${g.L.map(e=>`<tr><td style="width:62px">${dd(e.d).slice(0,5)}</td><td>${esc(e.c)}${e.f&&e.f!==e.c?'<br><small style="color:var(--mut)">'+esc(e.f)+'</small>':''}</td><td class="n">${ils(e.a)}</td></tr>`).join('')}</table>`).join('');
+  return tabs('e')+`<div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>📥 נכנס</span><b>${ils(D.inc)}</b></div><div class="st"><span>📤 יצא</span><b>${ils(D.out)}</b></div><div class="st"><span>💰 יתרה היום</span><b>${ils(D.bal)}</b></div></div>
+  <p class="note">מ${mName(D.start)} עד ${dd(D.asof)}.</p>
+  <div class="card"><h2>📊 לאן הלך הכסף</h2>${bars}</div><div class="card"><h2>📋 כל ההוצאות</h2>${list}</div>`;
+}
+function adminBar(){
+  if(!ADMIN)return '';
+  const un=D.unknown.length?`<div class="card"><h2>❓ העברות שלא זוהו (רק אתה רואה)</h2>${D.unknown.map(u=>`<div>${dd(u.d)} · ${ils(u.a)} · ${esc(u.f)}</div>`).join('')}</div>`:'';
+  return un+`<div class="adm"><button onclick="share()">📤 שליחת הקישור לדיירים</button><button class="sec" onclick="copyLink()">🔗 העתקת הקישור</button><button class="sec" onclick="goHome()">🏠 לאפליקציות</button></div>`;
+}
+function link(){return location.href.split('#')[0].split('?')[0]+'#k='+KEY}
+function copyLink(){(navigator.clipboard?navigator.clipboard.writeText(link()):Promise.reject()).then(()=>toast('הקישור הועתק ✓')).catch(()=>prompt('העתק את הקישור:',link()))}
+function share(){const t=`שלום לדיירי ${D.title} 👋\nזה לוח ועד הבית: כמה כל אחד שילם, יתרות ולאן הלך הכסף.\nלצפייה בלבד:\n${link()}`;location.href='https://wa.me/?text='+encodeURIComponent(t)}
+function goHome(){try{sessionStorage.removeItem('gate_vaad')}catch(e){}location.href='./'}
+function route(){
+  if(!D)return;const h=location.hash.slice(1);
+  const body=h==='ex'?viewEx():h.startsWith('t-')?viewTenant(h.slice(2)):viewTenants();
+  $('M').innerHTML=head()+body+adminBar()+'</div>';
+}
+addEventListener('hashchange',()=>{if(/^#k=/.test(location.hash))return load();route();scrollTo(0,0)});
+load();
+</script>
+</body>
+</html>
