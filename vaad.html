@@ -26,6 +26,19 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:Heebo,system-ui,s
 .tabs button{flex:1;border:0;background:none;font:inherit;font-weight:800;font-size:15px;color:var(--mut);padding:10px;border-radius:10px;cursor:pointer}
 .tabs button.on{background:var(--pr);color:#fff}
 .note{font-size:13px;color:var(--mut);margin:0 2px 12px;line-height:1.6}
+.list{background:var(--card);border:1px solid var(--bd);border-radius:18px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;width:100%;border:0;border-bottom:1px solid var(--bd);background:none;font:inherit;color:inherit;padding:14px 16px;cursor:pointer;text-align:start}
+.row:last-child{border-bottom:0}.row:active{background:var(--bg)}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;background:var(--c)}
+.row.debt{--c:var(--red)}.row.ok{--c:var(--grn)}.row.cr{--c:var(--ac)}.row.nd{--c:#94a3b8}
+.who{flex:1;min-width:0}.who b{display:block;font:800 17px Rubik,Heebo,sans-serif}
+.who small{display:block;color:var(--mut);font-size:12.5px;margin-top:2px}
+.pb{height:6px;border-radius:3px;background:var(--bd);margin-top:6px;overflow:hidden}.pb i{display:block;height:100%;background:var(--grn);opacity:.8}.row.cr .pb i{background:var(--ac)}
+.amt{text-align:left;flex:none}.amt b{display:block;font:900 19px Rubik,Heebo,sans-serif;color:var(--c);direction:ltr}.amt small{font-size:11.5px;color:var(--mut);font-weight:700}
+.arr{color:var(--mut);font-weight:900;flex:none}
+.grp{font-size:13px;font-weight:800;color:var(--mut);margin:16px 4px 6px}
+.yr{display:flex;justify-content:space-between;align-items:center;width:100%;border:0;background:var(--bg);font:inherit;font-weight:900;color:var(--tx);padding:10px 8px;border-radius:10px;margin-top:10px;cursor:pointer}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin:0 4px 10px}.legend span{display:flex;align-items:center;gap:5px}.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
 .tn{background:var(--card);border:1px solid var(--bd);border-radius:16px;padding:14px;cursor:pointer;text-align:start;font:inherit;color:inherit;position:relative;overflow:hidden}
 .tn::before{content:"";position:absolute;inset:0 auto 0 0;width:5px;background:var(--c,#94a3b8)}
@@ -114,28 +127,37 @@ function head(){
   <div class="wrap"><div class="stats">
     <div class="st"><span>💰 יתרה בחשבון</span><b>${ils(D.bal)}</b></div>
     <div class="st"><span>📅 דמי ועד לחודש</span><b>${ils(D.feeBy[D.asof.slice(0,7)]||D.fees[D.fees.length-1].v)}</b></div>
-    <div class="st"><span>🏠 דיירים מעודכנים</span><b>${known.length-debt.length}/${known.length}</b></div>
-    <div class="st"><span>📤 הוצאות החודש האחרון</span><b>${ils(D.ex.filter(e=>e.d.slice(0,7)===D.last).reduce((s,e)=>s+e.a,0))}</b></div>
+    <div class="st"><span>🏠 דיירים בלי חוב</span><b>${known.length-debt.length}/${known.length}</b></div>
+    <div class="st"><span>⚠️ סה״כ חובות דיירים</span><b>${ils(-D.tenants.filter(t=>t.bal<-0.5).reduce((s,t)=>s+t.bal,0))}</b></div>
   </div>`;
 }
 function tabs(v){return `<div class="tabs"><button class="${v==='t'?'on':''}" onclick="location.hash=''">🏠 דיירים</button><button class="${v==='e'?'on':''}" onclick="location.hash='ex'">📤 הוצאות</button></div>`}
 function feeNote(){return D.fees.map((f,i)=>`${ils(f.v)} לחודש ${i?'מ'+mName(f.f):'מ'+mName(f.f)}${D.fees[i+1]?' עד '+mName(prevM(D.fees[i+1].f)):''}`).join(' · ')}
 function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}return y+'-'+String(mo).padStart(2,'0')}
 
+function row(t){const c=cls(t),pct=t.owed?Math.min(100,t.paid/t.owed*100):100;
+  const amt=c==='debt'?`<b>${ils(-t.bal)}</b><small>חוב</small>`:c==='cr'?`<b>${ils(t.bal)}</b><small>זכות</small>`:c==='nd'?'<small>ממתין</small>':'<b>✓</b><small>מעודכן</small>';
+  return `<button class="row ${c}" onclick="location.hash='t-${t.id}'"><i class="dot"></i><div class="who"><b>${esc(t.n)}</b><small>שילם ${ils(t.paid)} מתוך ${ils(t.owed)} (${Math.round(pct)}%)</small><div class="pb"><i style="width:${pct}%"></i></div></div><div class="amt">${amt}</div><span class="arr">‹</span></button>`}
 function viewTenants(){
-  const L=D.tenants.map(t=>`<button class="tn ${cls(t)}" onclick="location.hash='t-${t.id}'"><h3>${esc(t.n)}</h3>${chip(t)}<small>${t.nodata?'התשלומים לא עוברים דרך הבנק':'שילם '+ils(t.paid)+' מתוך '+ils(t.owed)}</small></button>`).join('');
-  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. החיוב נספר עד ${mName(D.last)} (כולל). לחיצה על דייר מציגה פירוט לפי חודשים.</p><div class="grid">${L}</div>`;
+  const T=[...D.tenants],debt=T.filter(t=>cls(t)==='debt').sort((a,b)=>a.bal-b.bal),ok=T.filter(t=>cls(t)!=='debt').sort((a,b)=>b.bal-a.bal);
+  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}.</p>
+  <div class="legend"><span><i style="background:var(--red)"></i>חוב</span><span><i style="background:var(--grn)"></i>מעודכן</span><span><i style="background:var(--ac)"></i>שילם מראש</span></div>
+  ${debt.length?`<div class="grp">בחוב (${debt.length})</div><div class="list">${debt.map(row).join('')}</div>`:''}
+  ${ok.length?`<div class="grp">מעודכנים (${ok.length})</div><div class="list">${ok.map(row).join('')}</div>`:''}
+  <p class="note" style="margin-top:12px">לחיצה על דייר מציגה פירוט לפי חודשים.</p>`;
 }
 function viewTenant(id){
   const t=D.tenants.find(x=>x.id===id);if(!t)return viewTenants();
   const back='<button class="back" onclick="location.hash=\'\'">→ חזרה לכל הדיירים</button>';
   if(t.nodata)return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2><p class="note">התשלומים של ${esc(t.n)} לא עוברים דרך חשבון הבנק של הוועד, ולכן עוד לא מופיעים כאן. הוועד יעדכן.</p></div>`;
-  const rows=ledger(t).reverse().map(r=>`<tr class="${r.cur?'cur':''}"><td>${r.open?'חוב קודם':mName(r.m)}${r.cur?' (עוד לא נגבה)':''}${r.notes.length?'<br><small style="color:var(--mut)">'+r.notes.map(esc).join(', ')+'</small>':''}</td><td class="n">${r.ch?ils(r.ch):'—'}</td><td class="n">${r.pd?ils(r.pd):'—'}</td><td class="n ${r.run<-0.5?'neg':r.run>0.5?'pos':''}">${ils(r.run)}</td></tr>`).join('');
+  const L=ledger(t).reverse(),Y=[];L.forEach(r=>{const y=r.open?'קודם':r.m.slice(0,4);let g=Y[Y.length-1];if(!g||g.y!==y)Y.push(g={y,L:[],ch:0,pd:0});g.L.push(r);g.ch+=r.ch;g.pd+=r.pd});
+  const tr=r=>`<tr class="${r.cur?'cur':''}"><td>${r.open?'חוב קודם':MON[+r.m.slice(5)-1]}${r.cur?' (עוד לא נגבה)':''}${r.notes.length?'<br><small style="color:var(--mut)">'+r.notes.map(esc).join(', ')+'</small>':''}</td><td class="n">${r.ch?ils(r.ch):'—'}</td><td class="n">${r.pd?ils(r.pd):'—'}</td><td class="n ${r.run<-0.5?'neg':r.run>0.5?'pos':''}">${ils(r.run)}</td></tr>`;
+  const rows=Y.map((g,i)=>`<button class="yr" onclick="const b=this.nextElementSibling;b.hidden=!b.hidden;this.lastChild.textContent=b.hidden?'▾':'▴'"><span>${g.y==='קודם'?'לפני כן':g.y} · חויב ${ils(g.ch)} · שולם ${ils(g.pd)}</span><span>${i?'▾':'▴'}</span></button><div ${i?'hidden':''}><table><tr><th>חודש</th><th class="n">חיוב</th><th class="n">שולם</th><th class="n">מצב</th></tr>${g.L.map(tr).join('')}</table></div>`).join('');
   const ex=t.extra.length?`<div class="card"><h2>➕ תשלומים מיוחדים</h2><table>${t.extra.map(x=>`<tr><td>${dd(x.d)}</td><td>${esc(x.f)}</td><td class="n">${ils(x.a)}</td></tr>`).join('')}</table><p class="note" style="margin:8px 0 0">לא נספרים כדמי ועד.</p></div>`:'';
   return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2>
-    <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>חויב</span><b>${ils(t.owed)}</b></div><div class="st"><span>שילם</span><b>${ils(t.paid)}</b></div><div class="st"><span>${t.bal<0?'חוב':'יתרה'}</span><b>${ils(Math.abs(t.bal))}</b></div></div>
-    <table><tr><th>חודש</th><th class="n">חיוב</th><th class="n">שולם</th><th class="n">מצטבר</th></tr>${rows}</table>
-    <p class="note" style="margin:10px 0 0">מצטבר: מינוס = חוב, פלוס = שולם מראש.</p></div>`+ex;
+    <div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>חויב</span><b>${ils(t.owed)}</b></div><div class="st"><span>שילם</span><b>${ils(t.paid)}</b></div><div class="st"><span>${t.bal<-0.5?'חוב':t.bal>0.5?'זכות':'מצב'}</span><b style="color:${t.bal<-0.5?'var(--red)':'var(--grn)'}">${Math.abs(t.bal)<0.5?'✓':ils(Math.abs(t.bal))}</b></div></div>
+    ${rows}
+    <p class="note" style="margin:10px 0 0">מצב: מינוס = חוב, פלוס = שולם מראש. לחיצה על שנה פותחת אותה.</p></div>`+ex;
 }
 function viewEx(){
   const by={};D.ex.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
