@@ -437,7 +437,8 @@ async function adminLogin(){
   ADMINPW=v;IS_A=true;lp('msg_admin',v);$('apw').value='';start();
 }
 function logout(){
-  stop();if(lg('msg_push_on'))pushToggle(false);caches.delete('msg-auth').catch(()=>{});
+  stop();if(lg('msg_push_on'))pushToggle(false);
+  if(NATIVE){try{const tk=NATIVE.getToken();if(tk)call({a:'push_unsub',fcm:tk})}catch(e){}lp('msg_fcm',null)}caches.delete('msg-auth').catch(()=>{});
   if(IS_A){lp('msg_admin',null);ADMINPW='';IS_A=false;if(FROM_HUB)goHome();else only('vLogin');return}
   call({a:'logout'});lp(CK(),null);lp('msg_token',null);ME.token='';$('em').value=ME.email;only('vLogin');
 }
@@ -499,7 +500,8 @@ function drawList(){
   let h='';
   if(IS_A&&REQS.length)h+=`<div class="sec">בקשות הצטרפות (${REQS.length})</div>`+REQS.map(q=>`<div class="row"><div class="av">${ini(q.n)}</div><div class="tx"><div class="l1"><b>${esc(q.n)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(q.e)}</span></div></div>
     <button class="rq ok" onclick="req('${esc(q.e)}',1)" aria-label="אישור">✓</button><button class="rq no" onclick="req('${esc(q.e)}',0)" aria-label="דחייה">✕</button></div>`).join('')+'<div class="sec">שיחות</div>';
-  if(pushOk()&&!lg('msg_push_on')&&!lg('msg_push_hide'))h+=`<button class="inst ntf" onclick="pushToggle(true)">🔔 הפעלת התראות פוש: גם כשהאפליקציה סגורה</button>`;
+  if(NATIVE&&!appFs()&&!lg('msg_fs_hide'))h+=`<button class="inst ntf" onclick="NATIVE.openFullScreenSettings()">📟 לאשר קפיצה במסך מלא (פעם אחת)</button>`;
+  if(!NATIVE&&pushOk()&&!lg('msg_push_on')&&!lg('msg_push_hide'))h+=`<button class="inst ntf" onclick="pushToggle(true)">🔔 הפעלת התראות פוש: גם כשהאפליקציה סגורה</button>`;
   if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
   h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
     const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'||c.last.f==='wa'?lastWho(c.last)+': ':''):'';
@@ -992,7 +994,11 @@ async function drawSettings(){
     <div class="me-row"><div class="av">${ini(nm)}</div><input id="myNm" maxlength="40" value="${esc(nm)}" placeholder="השם שלך"><button class="sbtn" onclick="saveName()">שמירה</button></div>
     <div class="sr"><span class="l">${IS_A?'מנהל המערכת':'מייל'}<small dir="ltr" style="text-align:right">${IS_A?'נכנסת עם הסיסמה הראשית':esc(ME.email)}</small></span></div></div>
   <div class="card"><h5>התראות</h5>
-    ${pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
+    ${NATIVE?`<div class="sr" onclick="NATIVE.openNotificationSettings()" style="cursor:pointer"><span class="l">🔔 התראות באפליקציה<small>${appNotif()?'פעילות ✓ · לחיצה לשינוי צליל ורטט':'כבויות. לחיצה כדי להפעיל'}</small></span></div>
+    <div class="sr" onclick="NATIVE.openFullScreenSettings()" style="cursor:pointer"><span class="l">📟 קפיצה במסך מלא<small>${appFs()?'פעיל ✓ · הודעה חדשה מדליקה את המסך כמו שיחה נכנסת':'צריך לאשר פעם אחת. לחיצה ← להפעיל את "התראות במסך מלא"'}</small></span></div>
+    ${swRow('📟 מסך מלא לכל הודעה','כבוי: רק באנר רגיל עם צליל',NATIVE.fsPref?NATIVE.fsPref():true,'NATIVE.setFsPref(this.checked)')}`
+    :pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
+    ${!NATIVE&&isAndroid?`<a class="sr" href="${APK_URL}" style="text-decoration:none;color:inherit"><span class="l">📥 אפליקציה לאנדרואיד<small>התקנת APK: התראות שקופצות במסך מלא כמו שיחה נכנסת</small></span></a>`:''}
     ${swRow('💬 באנר בתוך האפליקציה','כשמגיעה הודעה בשיחה אחרת',PREF.banner,"setPref('banner',this.checked)")}
     ${swRow('🔊 צליל','',PREF.sound,"setPref('sound',this.checked)")}
     ${swRow('📳 רטט','',PREF.vib,"setPref('vib',this.checked)")}</div>
@@ -1197,7 +1203,23 @@ function seek(ev,id){if(PLAY.id!==id||!AUD.duration||!isFinite(AUD.duration))ret
 /* ---------- הורדה למסך הבית ---------- */
 let INST=null;
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e});
-const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+/* אפליקציית האנדרואיד (APK): הטלפון נרשם להתראות דרך Firebase, כולל מסך מלא כמו שיחה נכנסת */
+const NATIVE=window.AkordimApp||null;
+const APK_URL='https://github.com/dannybd20-hue/akordim/releases/latest/download/akordim-msg.apk';
+const isAndroid=/Android/i.test(navigator.userAgent);
+async function appReg(tk){
+  if(!NATIVE)return;
+  try{tk=tk||NATIVE.getToken()}catch(e){tk=''}
+  if(!tk)return;
+  const k=(IS_A?'a':ME.email)+'|'+tk;if(lg('msg_fcm')===k)return;
+  const r=await call({a:'push_sub',fcm:tk});if(r.ok)lp('msg_fcm',k);
+}
+window.onAkordimToken=tk=>{if(IS_A||(ME.email&&ME.token))appReg(tk)};
+window.onAkordimResume=()=>{if(VIEW==='set')drawSettings();else if(VIEW==='list'&&typeof drawList==='function')drawList()};
+window.onAkordimOpen=id=>{if(id&&(IS_A||ME.token))openChat(id)};
+function appFs(){try{return NATIVE.fullScreenAllowed()}catch(e){return false}}
+function appNotif(){try{return NATIVE.notificationsAllowed()}catch(e){return true}}
+const standalone=()=>NATIVE?true:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 async function install(){
   if(INST){INST.prompt();const c=await INST.userChoice.catch(()=>({}));INST=null;if(c&&c.outcome==='accepted'){lp('msg_inst_hide','1');toast('נוסף למסך הבית ✓');if(VIEW==='list')drawList()}return}
   const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
@@ -1212,7 +1234,7 @@ async function install(){
 
 /* ---------- התחלה ---------- */
 function start(){if(IS_A&&FROM_HUB&&ADMINPW)lp('msg_admin',ADMINPW);loadCache();showList();
-  if(lg('msg_push_on'))authForSw();
+  if(lg('msg_push_on'))authForSw();appReg();
   const m=location.hash.match(/(chat|reply)=([^&]+)/);if(m){history.replaceState(null,'',location.pathname);openChat(decodeURIComponent(m[2]),m[1]==='reply')}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&TIMER)sync()});
 if(IS_A||(ME.email&&ME.token))start();

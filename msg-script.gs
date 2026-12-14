@@ -214,7 +214,7 @@ function send_(d, me) {
   ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, Object.keys(meta).length ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
-  try { push_(parts_(ch).filter(p => p !== me)); } catch (x) {}
+  try { push_(parts_(ch).filter(p => p !== me), pinfo_(ch, nm_(me, U), text, kind)); } catch (x) {}
   if (!kind && text && isBot_(ch)) try { botQ_({ id, c: ch.id, f: me, x: text, t }); } catch (x) {}
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
@@ -290,7 +290,7 @@ function fwd_(d, me) {
   sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
   to.reads[me] = t; Ch.sh.getRange(to.row, 7).setValue(JSON.stringify(to.reads));
   bumpIds_(parts_(to));
-  try { push_(parts_(to).filter(p => p !== me)); } catch (x) {}
+  try { push_(parts_(to).filter(p => p !== me), pinfo_(to, nm_(me, U), rows.length > 1 ? '↪ ' + rows.length + ' הודעות שהועברו' : '↪ ' + (rows[0][3].slice(1) || 'הודעה שהועברה'), '')); } catch (x) {}
   return out_({ ok: true, n: rows.length });
 }
 // עריכת הודעה: רק מי ששלח, רק טקסט (או כיתוב של קובץ)
@@ -335,23 +335,46 @@ function subs_() {
   return sh;
 }
 function pushSub_(d, me, on) {
-  const ep = cut_(d.endpoint, 1000);
+  const ep = d.fcm ? 'fcm:' + cut_(d.fcm, 400) : cut_(d.endpoint, 1000);
+  if (d.fcm && !/^fcm:[\w:\-]{20,}$/.test(ep)) return out_({ ok: false, error: 'endpoint' });
+  if (d.fcm) { const sh = subs_(), v = sh.getDataRange().getValues(); for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === ep) sh.deleteRow(i + 1); if (on) sh.appendRow([me, ep, Date.now()]); return out_({ ok: true }); }
   if (!/^https:\/\//.test(ep)) return out_({ ok: false, error: 'endpoint' });
   const sh = subs_(), v = sh.getDataRange().getValues();
   for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === ep) sh.deleteRow(i + 1);
   if (on) sh.appendRow([me, ep, Date.now()]);
   return out_({ ok: true });
 }
-function push_(ids) {
-  const sh = subs_(), v = sh.getDataRange().getValues(), V = vapid_(), reqs = [], rows = [];
+// פוש: דפדפן (Web Push בלי תוכן, ה-Service Worker מושך את ההודעה) ואפליקציית אנדרואיד (FCM עם התוכן, למסך מלא)
+const FCM_PROJECT = 'danny1221-c1a99';
+function nm_(me, U) { return me === 'a' ? ADMIN_NAME : ((U.list.find(u => u.email === me) || {}).name || me); }
+function pinfo_(ch, from, text, kind) {
+  const KL = { img: '📷 תמונה', aud: '🎤 הקלטה', vid: '🎬 סרטון' };
+  const body = (kind ? KL[kind] + (text ? ' · ' : '') : '') + String(text || '');
+  return ch.type === 'g' ? { c: ch.id, t: ch.name, b: from + ': ' + body } : { c: ch.id, t: from, b: body, p: 1 };
+}
+function push_(ids, info) {
+  const sh = subs_(), v = sh.getDataRange().getValues(), reqs = [], rows = [];
+  let V = null, tok = null;
   for (let i = 1; i < v.length; i++) if (ids.indexOf(String(v[i][0])) >= 0) {
     const ep = String(v[i][1]);
-    reqs.push({ url: ep, method: 'post', muteHttpExceptions: true, payload: '', headers: { TTL: '86400', Urgency: 'high', Authorization: vapidHeader_(ep, V) } });
+    if (ep.indexOf('fcm:') === 0) {
+      if (!info) continue;
+      tok = tok || ScriptApp.getOAuthToken();
+      const data = { c: String(info.c), t: String(info.t).slice(0, 80), b: String(info.b).slice(0, 300), p: info.p ? '1' : '' };
+      reqs.push({ url: 'https://fcm.googleapis.com/v1/projects/' + FCM_PROJECT + '/messages:send', method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+        headers: { Authorization: 'Bearer ' + tok }, payload: JSON.stringify({ message: { token: ep.slice(4), data, android: { priority: 'HIGH', ttl: '86400s' } } }) });
+    } else {
+      V = V || vapid_();
+      reqs.push({ url: ep, method: 'post', muteHttpExceptions: true, payload: '', headers: { TTL: '86400', Urgency: 'high', Authorization: vapidHeader_(ep, V) } });
+    }
     rows.push(i + 1);
   }
   if (!reqs.length) return;
   const res = UrlFetchApp.fetchAll(reqs);
-  for (let j = res.length - 1; j >= 0; j--) { const c = res[j].getResponseCode(); if (c === 404 || c === 410) sh.deleteRow(rows[j]); }
+  for (let j = res.length - 1; j >= 0; j--) {
+    const c = res[j].getResponseCode(), isF = reqs[j].url.indexOf('fcm.googleapis') > 0;
+    if (c === 404 || c === 410 || (isF && c === 400 && /UNREGISTERED|INVALID_ARGUMENT/.test(res[j].getContentText()))) sh.deleteRow(rows[j]);
+  }
 }
 function meName_(d, me) {
   const name = cut_(d.name, 40).trim();
@@ -448,7 +471,7 @@ function botAgent_(d) {
   if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120) });
   ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
   bumpIds_(parts_(ch));
-  try { push_(parts_(ch)); } catch (x) {}
+  try { push_(parts_(ch), pinfo_(ch, '🤖 בוט תחבורה', text, '')); } catch (x) {}
   return out_({ ok: true, id });
 }
 function waAgent_(d) {
@@ -484,7 +507,7 @@ function waAgent_(d) {
   if (mid) C().put('wm_' + sha_(mid), '1', 21600);
   W.sh.getRange(r.row, 4).setValue(t);
   bumpIds_(parts_(ch));
-  try { push_(parts_(ch)); } catch (x) {}
+  try { push_(parts_(ch), pinfo_(ch, '📲 ' + meta.wf, text, '')); } catch (x) {}
   return out_({ ok: true, map });
 }
 // קבוצה באפליקציה עם אותו שם כמו קבוצת וואטסאפ מתחברת אליה לבד, במצב סיכום יומי

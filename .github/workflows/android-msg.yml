@@ -1,0 +1,37 @@
+name: Android messages APK
+on:
+  push:
+    paths: ['android-msg/**', '.github/workflows/android-msg.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.10.2' }
+      - name: Unlock keys
+        env: { MSG_SECRET: '${{ secrets.MSG_SECRET }}' }
+        run: |
+          if [ -z "$MSG_SECRET" ]; then echo "::error::חסר הסוד MSG_SECRET בהגדרות ה-repo"; exit 1; fi
+          mkdir -p android-msg/secret
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 200000 -in android-msg/secret.enc -pass env:MSG_SECRET | tar x -C android-msg/secret
+      - name: Build
+        run: |
+          set -o pipefail
+          gradle -p android-msg assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log || {
+            grep -E "^e: |error:|ERROR|FAILURE|What went wrong|Could not|> " build.log | head -40 | while IFS= read -r l; do echo "::error::$l"; done
+            exit 1; }
+      - name: Rename
+        run: cp android-msg/app/build/outputs/apk/release/app-release.apk akordim-msg.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: msg-apk-${{ github.run_number }}
+          name: הודעות אקורדים – אנדרואיד ${{ github.run_number }}
+          body: APK של אפליקציית ההודעות. מתקינים מהקובץ akordim-msg.apk
+          make_latest: true
+          files: akordim-msg.apk

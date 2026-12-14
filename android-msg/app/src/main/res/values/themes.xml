@@ -1,0 +1,11 @@
+<resources>
+    <style name="AppTheme" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:colorPrimary">#EC742F</item>
+        <item name="android:colorAccent">#EC742F</item>
+    </style>
+    <style name="IncomingTheme" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#EC742F</item>
+        <item name="android:windowNoTitle">true</item>
+    </style>
+</resources>

@@ -20,3 +20,7 @@
 /book.html
 /bdika.html
 /bdika-script.gs
+android-msg/.gradle/
+android-msg/build/
+android-msg/app/build/
+android-msg/secret/
