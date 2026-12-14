@@ -1,5 +1,6 @@
 const ADMIN_PASSWORD = 'כתוב-כאן-את-הסיסמה-הראשית';
-const ADMIN_NAME = 'דני בן דוד';
+const ADMIN_NAME_DEF = 'דני בן דוד';
+let ADMIN_NAME = ADMIN_NAME_DEF;
 const SITE = 'https://dannybd20-hue.github.io/akordim/msg.html';
 
 const MAX_TEXT = 4000, MAX_TOKENS = 5;
@@ -17,6 +18,8 @@ function setup() {
   } else ss = ss_();
   folder_();
   if (!ss.getSheetByName('chats')) ss.insertSheet('chats').appendRow(['id', 'type', 'name', 'members', 'created', 'active', 'reads']);
+  vapid_();
+  UrlFetchApp.getRequest('https://fcm.googleapis.com/');
   Logger.log('מוכן. נשארו היום ' + MailApp.getRemainingDailyQuota() + ' מיילים לשליחה.');
 }
 
@@ -88,6 +91,7 @@ function bumpIds_(ids) { const t = String(Date.now()), c = C(); ids.forEach(id =
 function seen_(id) { return +(C().get('su_' + id) || 0); }
 
 function doPost(e) {
+  ADMIN_NAME = PropertiesService.getScriptProperties().getProperty('adminName') || ADMIN_NAME_DEF;
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false }); }
   try { return route_(d); } catch (x) { return out_({ ok: false, error: 'server', msg: String(x) }); }
@@ -129,6 +133,9 @@ function route_(d) {
   }
   if (d.a === 'send') return send_(d, me);
   if (d.a === 'file') return file_(d, me);
+  if (d.a === 'push_sub') return pushSub_(d, me, true);
+  if (d.a === 'push_unsub') return pushSub_(d, me, false);
+  if (d.a === 'me_name') return meName_(d, me);
   if (me !== 'a') return out_({ ok: false, error: 'admin' });
   return admin_(d);
 }
@@ -168,6 +175,7 @@ function sync_(d, me) {
     r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
   }
   r.seen = seenMap_(d.peek);
+  try { r.vapid = vapid_().pub; } catch (x) {}
   return out_(r);
 }
 
@@ -190,6 +198,7 @@ function send_(d, me) {
   ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, kind ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
+  try { push_(parts_(ch).filter(p => p !== me)); } catch (x) {}
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, kind ? Object.assign({ k: kind }, meta) : {}) });
 }
 
@@ -200,6 +209,83 @@ function file_(d, me) {
   if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
   const b = DriveApp.getFileById(m.fid).getBlob();
   return out_({ ok: true, mime: m.mime || b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
+}
+
+function subs_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName('subs');
+  if (!sh) { sh = ss.insertSheet('subs'); sh.appendRow(['who', 'endpoint', 't']); }
+  return sh;
+}
+function pushSub_(d, me, on) {
+  const ep = cut_(d.endpoint, 1000);
+  if (!/^https:\/\//.test(ep)) return out_({ ok: false, error: 'endpoint' });
+  const sh = subs_(), v = sh.getDataRange().getValues();
+  for (let i = v.length - 1; i >= 1; i--) if (String(v[i][1]) === ep) sh.deleteRow(i + 1);
+  if (on) sh.appendRow([me, ep, Date.now()]);
+  return out_({ ok: true });
+}
+function push_(ids) {
+  const sh = subs_(), v = sh.getDataRange().getValues(), V = vapid_(), reqs = [], rows = [];
+  for (let i = 1; i < v.length; i++) if (ids.indexOf(String(v[i][0])) >= 0) {
+    const ep = String(v[i][1]);
+    reqs.push({ url: ep, method: 'post', muteHttpExceptions: true, payload: '', headers: { TTL: '86400', Urgency: 'high', Authorization: vapidHeader_(ep, V) } });
+    rows.push(i + 1);
+  }
+  if (!reqs.length) return;
+  const res = UrlFetchApp.fetchAll(reqs);
+  for (let j = res.length - 1; j >= 0; j--) { const c = res[j].getResponseCode(); if (c === 404 || c === 410) sh.deleteRow(rows[j]); }
+}
+function meName_(d, me) {
+  const name = cut_(d.name, 40).trim();
+  if (!name) return out_({ ok: false, error: 'noname' });
+  const ss = ss_(), U = users_(ss);
+  if (me === 'a') PropertiesService.getScriptProperties().setProperty('adminName', name);
+  else { const u = U.list.find(x => x.email === me); if (!u) return out_({ ok: false }); U.sh.getRange(u.row, 2).setValue(name); }
+  bumpIds_(['a'].concat(U.list.map(u => u.email)));
+  return out_({ ok: true, name });
+}
+
+const EC_P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff');
+const EC_N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+const EC_A = EC_P - BigInt(3);
+const EC_G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5')];
+function ecMod_(a, m) { const r = a % m; return r < 0 ? r + m : r; }
+function ecInv_(a, m) { let lm = BigInt(1), hm = BigInt(0), low = ecMod_(a, m), high = m; while (low > BigInt(1)) { const r = high / low; const nm = hm - lm * r, nw = high - low * r; hm = lm; lm = nm; high = low; low = nw; } return ecMod_(lm, m); }
+function ecAdd_(P, Q) {
+  if (!P) return Q; if (!Q) return P;
+  const p = EC_P;
+  if (P[0] === Q[0]) { if (ecMod_(P[1] + Q[1], p) === BigInt(0)) return null; const l = ecMod_((BigInt(3) * P[0] * P[0] + EC_A) * ecInv_(BigInt(2) * P[1], p), p); const x = ecMod_(l * l - BigInt(2) * P[0], p); return [x, ecMod_(l * (P[0] - x) - P[1], p)]; }
+  const l = ecMod_((Q[1] - P[1]) * ecInv_(Q[0] - P[0], p), p); const x = ecMod_(l * l - P[0] - Q[0], p); return [x, ecMod_(l * (P[0] - x) - P[1], p)];
+}
+function ecMul_(k, P) { let R = null, A = P; while (k > BigInt(0)) { if (k & BigInt(1)) R = ecAdd_(R, A); A = ecAdd_(A, A); k >>= BigInt(1); } return R; }
+function bytesToBig_(b) { let h = ''; b.forEach(x => h += ((x + 256) % 256).toString(16).padStart(2, '0')); return BigInt('0x' + (h || '0')); }
+function bigToBytes_(v) { const h = v.toString(16).padStart(64, '0'); const o = []; for (let i = 0; i < 64; i += 2) o.push(parseInt(h.substr(i, 2), 16)); return o; }
+function b64u_(bytes) { return Utilities.base64EncodeWebSafe(bytes.map(x => x > 127 ? x - 256 : x)).replace(/=+$/, ''); }
+function sha256_(bytesOrStr) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytesOrStr).map(x => (x + 256) % 256); }
+function randBytes_() { return sha256_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid() + Date.now()); }
+function vapid_() {
+  const P = PropertiesService.getScriptProperties();
+  let d = P.getProperty('vapidD');
+  if (!d) { let k; do { k = ecMod_(bytesToBig_(randBytes_()), EC_N); } while (k === BigInt(0)); d = k.toString(16); P.setProperty('vapidD', d); }
+  const D = BigInt('0x' + d), Q = ecMul_(D, EC_G);
+  return { d: D, pub: b64u_([4].concat(bigToBytes_(Q[0]), bigToBytes_(Q[1]))) };
+}
+function es256_(data, D) {
+  const z = ecMod_(bytesToBig_(sha256_(data)), EC_N);
+  for (;;) {
+    const k = ecMod_(bytesToBig_(sha256_(String(D) + '|' + z + '|' + Utilities.getUuid() + Utilities.getUuid())), EC_N);
+    if (k === BigInt(0)) continue;
+    const R = ecMul_(k, EC_G), r = ecMod_(R[0], EC_N); if (r === BigInt(0)) continue;
+    const s = ecMod_(ecInv_(k, EC_N) * (z + r * D), EC_N); if (s === BigInt(0)) continue;
+    return b64u_(bigToBytes_(r).concat(bigToBytes_(s)));
+  }
+}
+function vapidHeader_(endpoint, V) {
+  const aud = endpoint.match(/^https:\/\/[^/]+/)[0];
+  const enc = o => Utilities.base64EncodeWebSafe(JSON.stringify(o), Utilities.Charset.UTF_8).replace(/=+$/, '');
+  const unsigned = enc({ typ: 'JWT', alg: 'ES256' }) + '.' + enc({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'mailto:noreply@akordim.app' });
+  return 'vapid t=' + unsigned + '.' + es256_(unsigned, V.d) + ', k=' + V.pub;
 }
 
 function login_(d) {

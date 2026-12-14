@@ -82,6 +82,23 @@ button{font:inherit;color:inherit;cursor:pointer}
 .inf .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bd)}
 .inf .r small{color:var(--mut);direction:ltr}
 .inf h4{margin:12px 0 4px;font-size:15px}
+.set{flex:1;min-height:0;overflow-y:auto;background:var(--bg);padding:12px 12px 40px}
+.card{background:var(--card);border-radius:16px;padding:6px 16px;margin-bottom:12px;box-shadow:0 1px 2px #0000000f}
+.card h5{margin:12px 0 4px;font-size:13.5px;color:var(--or)}
+.sr{display:flex;align-items:center;gap:12px;padding:13px 0;border-bottom:1px solid var(--bd);font-size:16px}
+.sr:last-child{border-bottom:0}
+.sr .l{flex:1;min-width:0}.sr .l small{display:block;color:var(--mut);font-size:13px;margin-top:2px}
+.sw{position:relative;width:48px;height:28px;flex:none}
+.sw input{opacity:0;width:0;height:0}
+.sw i{position:absolute;inset:0;border-radius:99px;background:#cbd5e1;transition:.2s}
+.sw i:before{content:'';position:absolute;width:22px;height:22px;border-radius:50%;background:#fff;top:3px;right:3px;transition:.2s;box-shadow:0 1px 3px #0003}
+.sw input:checked+i{background:var(--or)}.sw input:checked+i:before{transform:translateX(-20px)}
+.me-row{display:flex;align-items:center;gap:12px;padding:14px 0}
+.me-row .av{width:58px;height:58px;font-size:24px}
+.me-row input{flex:1;min-width:0;border:0;border-bottom:2px solid var(--bd);background:none;color:var(--tx);font:18px Heebo,sans-serif;padding:6px 2px;outline:0}
+.me-row input:focus{border-color:var(--or)}
+.sbtn{border:0;background:var(--or);color:#fff;border-radius:10px;padding:8px 14px;font-weight:800;font-size:14.5px}
+.sr.red{color:#dc2626;cursor:pointer}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -185,10 +202,18 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button class="bk" id="lBack" onclick="goHome()" aria-label="חזרה">→</button>
   <div class="av img"></div>
   <div class="nm"><b>הודעות</b><small id="lSub"></small></div>
+  <button class="hb" onclick="openSettings()" aria-label="הגדרות">⚙️</button>
   <button class="hb" onclick="listMenu(event)" aria-label="עוד">⋮</button>
 </header>
 <section class="lst" id="cList" hidden></section>
 <button class="fab" id="fab" hidden onclick="openNew()" aria-label="התכתבות חדשה">＋</button>
+
+<!-- הגדרות -->
+<header class="hd" id="sHd" hidden>
+  <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
+  <div class="nm"><b>הגדרות</b></div>
+</header>
+<section class="set" id="sPg" hidden></section>
 
 <!-- התכתבות חדשה -->
 <header class="hd" id="nHd" hidden>
@@ -251,7 +276,7 @@ let ADMINPW=(sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'')||lg('ms
 let IS_A=!!ADMINPW;
 const FROM_HUB=sg('gate_msg')==='1';
 let ME={email:lg('msg_email'),token:lg('msg_token')};
-const SCREENS=['vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
+const SCREENS=['sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
 function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));
   const f={vLogin:ME&&ME.email?'em':'nmIn',vCode:'cd',aLogin:'apw',cAdd:'adN'};for(const k in f)if(ids.includes(k))setTimeout(()=>$(f[k]).focus(),60)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
@@ -300,7 +325,7 @@ async function adminLogin(){
   ADMINPW=v;IS_A=true;lp('msg_admin',v);$('apw').value='';start();
 }
 function logout(){
-  stop();
+  stop();if(lg('msg_push_on'))pushToggle(false);caches.delete('msg-auth').catch(()=>{});
   if(IS_A){lp('msg_admin',null);ADMINPW='';IS_A=false;if(FROM_HUB)goHome();else only('vLogin');return}
   call({a:'logout'});lp(CK(),null);lp('msg_token',null);ME.token='';$('em').value=ME.email;only('vLogin');
 }
@@ -311,7 +336,7 @@ function waitApproval(){stop();only('vWait');clearInterval(WT);WT=setInterval(as
   const r=await call({a:'sync',since:0});if(r.ok){clearInterval(WT);toast('אושרת! ✓');start()}else if(r.error==='auth'){clearInterval(WT);lp('msg_token',null);only('vLogin');$('emErr').textContent='הבקשה לא אושרה'}},15000)}
 
 /* ---------- מצב ---------- */
-let HID=0,LASTT=null,REQS=[],CHATS=[],CONTACTS=[],MYNAME='',CUR=null,MSGS={},SINCE=0,SEEN={},TIMER=0,LASTRD={},UNREAD_AT=0,VIEW='list',BUSY=false;
+let PREF=Object.assign({sound:1,vib:1,banner:1},JSON.parse(lg('msg_pref')||'{}')),VAPID=lg('msg_vapid'),HID=0,LASTT=null,REQS=[],CHATS=[],CONTACTS=[],MYNAME='',CUR=null,MSGS={},SINCE=0,SEEN={},TIMER=0,LASTRD={},UNREAD_AT=0,VIEW='list',BUSY=false;
 const chatOf=id=>CHATS.find(c=>c.id===id);
 const myId=()=>IS_A?'a':ME.email;
 const mine=m=>m.f===myId();
@@ -336,7 +361,7 @@ async function sync(full){
     if(rd)LASTRD[CUR]=lastOther;
     Object.assign(SEEN,r.seen||{});
     if(r.same){if(VIEW==='chat'){sub();render(true)}return}
-    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
+    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
     let changed=false;
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
@@ -361,7 +386,7 @@ function drawList(){
   let h='';
   if(IS_A&&REQS.length)h+=`<div class="sec">בקשות הצטרפות (${REQS.length})</div>`+REQS.map(q=>`<div class="row"><div class="av">${ini(q.n)}</div><div class="tx"><div class="l1"><b>${esc(q.n)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(q.e)}</span></div></div>
     <button class="rq ok" onclick="req('${esc(q.e)}',1)" aria-label="אישור">✓</button><button class="rq no" onclick="req('${esc(q.e)}',0)" aria-label="דחייה">✕</button></div>`).join('')+'<div class="sec">שיחות</div>';
-  if('Notification' in window&&Notification.permission==='default')h+=`<button class="inst ntf" onclick="askNotify()">🔔 הפעלת התראות על הודעות חדשות</button>`;
+  if(pushOk()&&!lg('msg_push_on')&&!lg('msg_push_hide'))h+=`<button class="inst ntf" onclick="pushToggle(true)">🔔 הפעלת התראות פוש: גם כשהאפליקציה סגורה</button>`;
   if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
   h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
     const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'?c.last.n.split(' ')[0]+': ':''):'';
@@ -376,7 +401,8 @@ function showList(){VIEW='list';CUR=null;only('lHd','cList',...(IS_A?['fab']:[])
 function listMenu(ev){menuOf(ev,[
   !standalone()?['📲 הוספה למסך הבית','install()']:null,
   IS_A?['➕ התכתבות חדשה','openNew()']:null,
-  'Notification' in window&&Notification.permission!=='granted'?['🔔 הפעלת התראות','askNotify()']:null,
+
+  ['⚙️ הגדרות','openSettings()'],
   IS_A&&FROM_HUB?['🏠 חזרה לאקורדים','goHome()']:['🔒 יציאה מהמכשיר הזה','logout()']])}
 
 async function req(e,ok){
@@ -441,7 +467,7 @@ function tickFor(ch,t){
   if(o.length&&o.every(p=>(SEEN[p]||0)>t||((CONTACTS.find(x=>x.e===p)||{}).seen||0)>t))return TK2('sn');
   return TK1;
 }
-function openChat(id){
+function openChat(id,focusTx){if(focusTx)setTimeout(()=>$('tx').focus(),300);
   CUR=id;VIEW='chat';const L=MSGS[id]||[];
   const ml=Math.max(0,...L.filter(mine).map(m=>m.t)),ch=chatOf(id),lastRead=ch?Date.now():0;
   UNREAD_AT=0;if(ch&&ch.unread){const ot=L.filter(m=>!mine(m)&&m.t>ml);UNREAD_AT=ot.length?ot[Math.max(0,ot.length-ch.unread)].t-1:0}
@@ -556,7 +582,8 @@ function checkNew(){
     const here=VIEW==='chat'&&CUR===c.id&&document.visibilityState==='visible';
     if(here)continue;
     const who=c.type==='g'?c.name:c.name,txt=(c.type==='g'?c.last.n.split(' ')[0]+': ':'')+(c.last.x||(c.last.k==='img'?'📷 תמונה':'🎤 הקלטה'));
-    if(document.visibilityState==='visible')popIn(c,who,txt);else sysNotify(c,who,txt);
+    if(document.visibilityState==='visible'){if(PREF.banner)popIn(c,who,txt);else{if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}}
+    else if(!lg('msg_push_on'))sysNotify(c,who,txt);
   }
 }
 let POPT=0;
@@ -566,7 +593,7 @@ function popIn(c,who,txt){
   d.innerHTML=`<div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx"><b>${esc(who)}</b><span>${esc(txt)}</span></div>`;
   d.onclick=()=>{d.remove();openChat(c.id)};document.body.append(d);requestAnimationFrame(()=>d.classList.add('in'));
   clearTimeout(POPT);POPT=setTimeout(()=>{d.classList.remove('in');setTimeout(()=>d.remove(),300)},4500);
-  ding();try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+  if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
 }
 let ACTX=null;
 function ding(){try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();const t=ACTX.currentTime;
@@ -583,7 +610,58 @@ async function askNotify(){
   const p=await Notification.requestPermission();
   toast(p==='granted'?'התראות הופעלו ✓':'ההתראות חסומות. אפשר לאשר בהגדרות האתר בדפדפן');if(VIEW==='list')drawList();
 }
-navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openChat){openChat(e.data.openChat)}});
+navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(!e.data)return;if(e.data.openChat)openChat(e.data.openChat,e.data.reply);if(e.data.sync&&TIMER)sync()});
+
+/* ---------- הגדרות ---------- */
+function openSettings(){VIEW='set';CUR=null;stop();only('sHd','sPg');drawSettings()}
+const swRow=(lbl,sub,on,fn)=>`<label class="sr"><span class="l">${lbl}${sub?`<small>${sub}</small>`:''}</span><span class="sw"><input type="checkbox" ${on?'checked':''} onchange="${fn}"><i></i></span></label>`;
+async function drawSettings(){
+  const nm=MYNAME||'';
+  $('sPg').innerHTML=`<div class="card"><h5>הפרופיל שלי</h5>
+    <div class="me-row"><div class="av">${ini(nm)}</div><input id="myNm" maxlength="40" value="${esc(nm)}" placeholder="השם שלך"><button class="sbtn" onclick="saveName()">שמירה</button></div>
+    <div class="sr"><span class="l">${IS_A?'מנהל המערכת':'מייל'}<small dir="ltr" style="text-align:right">${IS_A?'נכנסת עם הסיסמה הראשית':esc(ME.email)}</small></span></div></div>
+  <div class="card"><h5>התראות</h5>
+    ${pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
+    ${swRow('💬 באנר בתוך האפליקציה','כשמגיעה הודעה בשיחה אחרת',PREF.banner,"setPref('banner',this.checked)")}
+    ${swRow('🔊 צליל','',PREF.sound,"setPref('sound',this.checked)")}
+    ${swRow('📳 רטט','',PREF.vib,"setPref('vib',this.checked)")}</div>
+  <div class="card">${!standalone()?`<div class="sr" onclick="install()" style="cursor:pointer"><span class="l">📲 הוספה למסך הבית</span></div>`:''}
+    ${IS_A&&FROM_HUB?`<div class="sr" onclick="goHome()" style="cursor:pointer"><span class="l">🏠 חזרה לאקורדים</span></div>`:''}
+    <div class="sr red" onclick="if(confirm('לצאת מהמכשיר הזה?'))logout()"><span class="l">🔒 יציאה מהמכשיר הזה</span></div></div>`;
+}
+function setPref(k,v){PREF[k]=v?1:0;lp('msg_pref',JSON.stringify(PREF));if(k==='sound'&&v)ding()}
+async function saveName(){
+  const n=$('myNm').value.trim();if(!n){toast('חסר שם');return}
+  const r=await call({a:'me_name',name:n});
+  if(!r.ok){toast(r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט בגוגל':er(r));return}
+  MYNAME=r.name;saveCache();toast('השם עודכן ✓');drawSettings();
+}
+
+/* ---------- פוש אמיתי (גם כשהאפליקציה סגורה) ---------- */
+const pushOk=()=>'serviceWorker' in navigator&&'PushManager' in window&&'Notification' in window;
+function u8(b64){const p='='.repeat((4-b64.length%4)%4),s=atob((b64+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(s,c=>c.charCodeAt(0))}
+/* שומר לשירות הרקע את פרטי הכניסה, כדי שיוכל להראות בהתראה מי כתב ומה, ולשלוח תשובה */
+async function authForSw(){try{const c=await caches.open('msg-auth');await c.put('/msgauth',new Response(JSON.stringify({api:API,auth:auth(),me:myId()})))}catch(e){}}
+async function pushToggle(on){
+  const reg=await navigator.serviceWorker.ready.catch(()=>null);if(!reg){toast('שירות הרקע לא זמין');return}
+  if(on){
+    if(!VAPID){toast('צריך לעדכן את הסקריפט בגוגל לגרסה עם פוש');drawSettings();return}
+    const p=await Notification.requestPermission();
+    if(p!=='granted'){toast('ההתראות חסומות. אפשר לאשר בהגדרות האתר בדפדפן');lp('msg_push_on',null);VIEW==='set'?drawSettings():drawList();return}
+    try{
+      let sub=await reg.pushManager.getSubscription();
+      if(sub&&sub.options&&sub.options.applicationServerKey){const k=new Uint8Array(sub.options.applicationServerKey);if(btoa(String.fromCharCode(...k)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')!==VAPID){await sub.unsubscribe();sub=null}}
+      sub=sub||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
+      const r=await call({a:'push_sub',endpoint:sub.endpoint});
+      if(!r.ok)throw new Error(r.error||'server');
+      await authForSw();lp('msg_push_on','1');toast('התראות פוש הופעלו ✓');
+    }catch(e){toast('לא הצלחתי להפעיל פוש: '+(e.message==='server'||e.message==='admin'?'צריך לעדכן את הסקריפט':e.message||''));lp('msg_push_on',null)}
+  }else{
+    try{const sub=await reg.pushManager.getSubscription();if(sub){await call({a:'push_unsub',endpoint:sub.endpoint});await sub.unsubscribe()}}catch(e){}
+    lp('msg_push_on',null);toast('התראות פוש כובו');
+  }
+  VIEW==='set'?drawSettings():drawList();
+}
 
 /* ---------- תמונות והקלטות ---------- */
 let REC=null,BURL={},PLAY={id:null,on:false,p:0},AUD=new Audio();
@@ -676,7 +754,8 @@ async function install(){
 
 /* ---------- התחלה ---------- */
 function start(){if(IS_A&&FROM_HUB&&ADMINPW)lp('msg_admin',ADMINPW);loadCache();showList();
-  const m=location.hash.match(/chat=([^&]+)/);if(m){history.replaceState(null,'',location.pathname);openChat(decodeURIComponent(m[1]))}}
+  if(lg('msg_push_on'))authForSw();
+  const m=location.hash.match(/(chat|reply)=([^&]+)/);if(m){history.replaceState(null,'',location.pathname);openChat(decodeURIComponent(m[2]),m[1]==='reply')}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&TIMER)sync()});
 if(IS_A||(ME.email&&ME.token))start();
 else{$('em').value=ME.email;only('vLogin')}
