@@ -31,8 +31,8 @@ function folder_() {
   P.setProperty('folder', f.getId());
   return f;
 }
-const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/aac'];
-const LABEL = { img: '📷 תמונה', aud: '🎤 הקלטה' };
+const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/aac', 'video/mp4', 'video/webm', 'video/quicktime', 'video/3gpp'];
+const LABEL = { img: '📷 תמונה', aud: '🎤 הקלטה', vid: '🎬 סרטון' };
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return out_({ ok: true, app: 'msg', v: 2 }); }
@@ -183,7 +183,7 @@ function sync_(d, me) {
 }
 
 function send_(d, me) {
-  const text = cut_(d.text, MAX_TEXT).trim(), kind = d.kind === 'img' || d.kind === 'aud' ? d.kind : '';
+  const text = cut_(d.text, MAX_TEXT).trim(), kind = ['img', 'aud', 'vid'].indexOf(d.kind) >= 0 ? d.kind : '';
   if (!text && !kind) return out_({ ok: false, error: 'empty' });
   const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === d.chat);
   if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
@@ -191,12 +191,14 @@ function send_(d, me) {
   let fid = '', meta = {};
   if (kind) {
     const mime = String(d.mime || '').split(';')[0];
-    if (MIMES.indexOf(mime) < 0 || !d.data || String(d.data).length > 14000000) return out_({ ok: false, error: 'file' });
+    if (MIMES.indexOf(mime) < 0 || !d.data) return out_({ ok: false, error: 'file' });
+    if (String(d.data).length > (kind === 'vid' ? 28500000 : 14000000)) return out_({ ok: false, error: 'big' });
     const ext = mime.split('/')[1];
     fid = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(d.data), mime, id + '.' + ext)).getId();
     meta = { mime };
     if (kind === 'aud') meta.d = Math.min(3600, Math.round(+d.d || 0));
-    if (kind === 'img') { meta.w = Math.round(+d.w || 0); meta.h = Math.round(+d.h || 0); }
+    if (kind === 'img' || kind === 'vid') { meta.w = Math.round(+d.w || 0); meta.h = Math.round(+d.h || 0); }
+    if (kind === 'vid') { meta.d = Math.min(36000, Math.round(+d.d || 0)); const tb = String(d.tb || ''); if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(tb) && tb.length < 30000) meta.tb = tb; }
   }
   if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120), rk: cut_(d.rk, 5) });
   ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, Object.keys(meta).length ? JSON.stringify(meta) : '']);
