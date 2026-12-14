@@ -398,7 +398,7 @@ const ERR={big:'הקובץ גדול מדי',need_name:'בהרשמה ראשונה
   code:'הקוד לא נכון',expired:'הקוד פג תוקף. בקש/י קוד חדש.',password:'הסיסמה לא נכונה',locked:'יותר מדי ניסיונות. נסה שוב בעוד 15 דקות.',server:'שגיאה בשרת',noname:'חסר שם לקבוצה'};
 const er=r=>r&&r.error==='server'&&/permission|הרשא|authoriz/i.test(r.msg||'')?'חסרה הרשאה בגוגל: צריך להריץ setup בסקריפט':r&&r.error==='file'?'סוג הקובץ לא נתמך':ERR[r&&r.error]||'משהו השתבש, נסה שוב';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])}
-function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
+function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>').replace(/(^|[\s(])\*([^*\n<>]+)\*(?=$|[\s.,:!?)])/g,'$1<b>$2</b>')}
 const T=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
 function dayName(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5),s=x=>x.toDateString();
   return s(d)===s(n)?'היום':s(d)===s(y)?'אתמול':d.toLocaleDateString('he-IL',Date.now()-t<6*864e5?{weekday:'long'}:{day:'numeric',month:'numeric',year:'numeric'})}
@@ -619,7 +619,7 @@ function render(keepPos){
     const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
     let tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
     if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
-    const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(waName(m.wf))}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
+    const nm=m.f==='wa'&&m.bot?`<span class="who wa">${esc(m.wf)}</span>`:m.f==='wa'?`<span class="who wa">📲 ${esc(waName(m.wf))}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
       :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorIn(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
     const mt=`<span class="mt">${tk}${m.ed&&!m.del?'<i style="font-style:normal">נערכה · </i>':''}${T(m.t)}</span>`;let body;
     if(HIDE.has(m.id)){prev=m;continue}

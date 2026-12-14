@@ -215,6 +215,7 @@ function send_(d, me) {
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
   try { push_(parts_(ch).filter(p => p !== me)); } catch (x) {}
+  if (!kind && text && isBot_(ch)) try { botQ_({ id, c: ch.id, f: me, x: text, t }); } catch (x) {}
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
 
@@ -423,8 +424,36 @@ function waRows_() {
   for (let i = 1; i < v.length; i++) list.push({ row: i + 1, id: String(v[i][0]), name: String(v[i][1] || ''), target: String(v[i][2] || ''), lastAt: +v[i][3] || 0, mode: String(v[i][4] || '') });
   return { sh, list };
 }
+// ---------- בוט תחבורה: קבוצה באפליקציה בשם "בוט תחבורה". השאלות עוברות לסוכן במחשב, והתשובות חוזרות לקבוצה ----------
+const BOT_GROUP = 'בוט תחבורה';
+function isBot_(ch) { return ch.type === 'g' && waNorm_(ch.name) === waNorm_(BOT_GROUP); }
+function botQ_(q) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try { const L = JSON.parse(C().get('botq') || '[]'); L.push(q); C().put('botq', JSON.stringify(L.slice(-30)), 21600); }
+  finally { lock.releaseLock(); }
+}
+function botAgent_(d) {
+  if (d.a === 'bot_poll') {
+    const raw = C().get('botq'); if (!raw) return out_({ ok: true, q: [] });
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    let L = [];
+    try { L = JSON.parse(C().get('botq') || '[]'); C().remove('botq'); } finally { lock.releaseLock(); }
+    return out_({ ok: true, q: L.filter(x => Date.now() - x.t < 3600e3) });
+  }
+  const text = cut_(d.text, MAX_TEXT).trim();
+  if (!text) return out_({ ok: false, error: 'empty' });
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === String(d.chat) && x.active);
+  if (!ch || !isBot_(ch)) return out_({ ok: false, error: 'nochat' });
+  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6), meta = { wf: '🤖 בוט תחבורה', bot: 1 };
+  if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120) });
+  ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
+  bumpIds_(parts_(ch));
+  try { push_(parts_(ch)); } catch (x) {}
+  return out_({ ok: true, id });
+}
 function waAgent_(d) {
   if (String(d.waKey) !== waKey_()) return out_({ ok: false, error: 'auth' });
+  if (d.a === 'bot_poll' || d.a === 'bot_reply') return botAgent_(d);
   C().put('waSeen', String(Date.now()), 21600);
   const W = waRows_();
   if (d.a === 'wa_chats') {
