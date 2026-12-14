@@ -130,7 +130,7 @@ function route_(d) {
 
   if (d.a === 'sync') {
     const v = +(c.get('v_' + me) || 0);
-    if (d.since && v && v <= +d.since && !d.rd) return out_({ ok: true, same: true, now: Date.now(), seen: seenMap_(d.peek) });
+    if (d.since && v && v <= +d.since && !d.rd && !d.pre) return out_({ ok: true, same: true, now: Date.now(), seen: seenMap_(d.peek) });
     return sync_(d, me);
   }
   if (d.a === 'send') return send_(d, me);
@@ -199,6 +199,14 @@ function sync_(d, me) {
   if (me === 'a') {
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email), p: u.photo.slice(-10) }));
     r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
+  }
+  // טעינה מראש: הודעות חדשות של שיחות מהרשימה, כדי שהשיחה תיפתח מיד
+  if (d.pre && typeof d.pre === 'object') {
+    r.pre = {};
+    Object.keys(d.pre).slice(0, 6).forEach(id => {
+      const ch = Ch.list.find(x => x.id === id);
+      if (ch && canSee_(ch, me, U)) r.pre[id] = (by[id] || []).filter(m => m.t > (+d.pre[id] || 0)).slice(-60).map(pub);
+    });
   }
   r.seen = seenMap_(d.peek);
   r.mute = mutes_()[me] || [];

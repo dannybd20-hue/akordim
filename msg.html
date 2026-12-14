@@ -478,7 +478,8 @@ async function sync(full){
     const lastOther=CUR?Math.max(0,...(MSGS[CUR]||[]).filter(m=>!mine(m)).map(m=>m.t)):0;
     const rd=CUR&&VIEW==='chat'&&document.visibilityState==='visible'&&lastOther>(LASTRD[CUR]||0)?CUR:'';
     const peek=VIEW==='chat'&&ch?others(ch).slice(0,50):[];
-    const r=await call({a:'sync',since:full?0:SINCE,chat:CUR||'',rd,peek});
+    const pre=VIEW==='list'?preList():null;
+    const r=await call(Object.assign({a:'sync',since:full?0:SINCE,chat:CUR||'',rd,peek},pre?{pre}:{}));
     if(!r.ok&&(r.error==='email'||!r.error)&&r.error!=='net'){const t='<div class="empty">⚠️ הסקריפט בגוגל עוד לא עודכן לגרסה החדשה.<br>ההודעות שמורות ולא נמחקו. הן יופיעו מיד אחרי העדכון.</div>';
       if(VIEW==='list')$('cList').innerHTML=t;else if(VIEW==='chat'&&!(MSGS[CUR]||[]).length)$('chat').innerHTML=t;return}
     if(!r.ok){if(r.error==='pending'){stop();waitApproval();return}
@@ -488,7 +489,7 @@ async function sync(full){
     if(rd)LASTRD[CUR]=lastOther;
     Object.assign(SEEN,r.seen||{});
     if(r.same){if(VIEW==='chat'){sub();render(true)}return}
-    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.myPhoto!=null)MYPV=r.myPhoto;if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];if(r.mute){MUTE=new Set(r.mute);lp('msg_mute',JSON.stringify(r.mute));appMuteSync()}
+    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.myPhoto!=null)MYPV=r.myPhoto;if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];if(r.mute){MUTE=new Set(r.mute);lp('msg_mute',JSON.stringify(r.mute));appMuteSync()}preMerge(r.pre);if(!r.pre&&VIEW==='list'&&preList())setTimeout(()=>sync(),300);
     let changed=false,newIn=0;
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
@@ -504,6 +505,10 @@ async function sync(full){
   if(full&&VIEW==='chat'&&CUR)setTimeout(()=>sync(),50); // מיד סימון "נקרא"
 }
 function stop(){clearInterval(TIMER);TIMER=0}
+/* טעינה מראש: שיחות שיש בהן הודעה חדשה שעוד לא אצלנו במכשיר */
+const maxT=id=>Math.max(0,...(MSGS[id]||[]).filter(m=>!m.pend).map(m=>m.t));
+function preList(){const o={};let n=0;for(const c of CHATS){if(n>=6)break;if(c.last&&c.last.t>maxT(c.id)){o[c.id]=maxT(c.id);n++}}return n?o:null}
+function preMerge(P){if(!P)return;for(const id in P){const L=MSGS[id]=MSGS[id]||[];for(const m of P[id])if(!L.some(x=>x.id===m.id))L.push(m);L.sort((a,b)=>a.t-b.t)}}
 function loop(ms){stop();TIMER=setInterval(()=>sync(),ms)}
 
 /* ---------- רשימת שיחות ---------- */
