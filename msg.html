@@ -55,7 +55,28 @@ button{font:inherit;color:inherit;cursor:pointer}
 .inp{flex:1;display:flex;align-items:flex-end;background:var(--card);border-radius:26px;padding:4px 16px;box-shadow:0 1px 2px #0000001a;min-height:50px}
 .inp textarea{flex:1;border:0;outline:0;background:none;color:var(--tx);font:16.5px/1.4 Heebo,sans-serif;resize:none;max-height:140px;padding:10px 0;height:44px}
 .snd{width:50px;height:50px;border-radius:50%;border:0;background:var(--or);color:#fff;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #ef641855}
-.snd svg{width:24px;height:24px;transform:scaleX(-1)}
+.snd svg{width:24px;height:24px}.snd svg.sv{transform:scaleX(-1)}
+.ib{border:0;background:none;color:var(--mut);padding:10px 6px;flex:none;display:flex;align-items:center}
+.ib svg{width:24px;height:24px}
+.rec{flex:1;display:flex;align-items:center;gap:10px;background:var(--card);border-radius:26px;padding:4px 10px;min-height:50px;box-shadow:0 1px 2px #0000001a;font-size:17px;direction:ltr;justify-content:flex-end}
+.rec .rdot{width:12px;height:12px;border-radius:50%;background:#ef4444;animation:bl 1s infinite}
+.rec .rech{color:var(--mut);font-size:14.5px;flex:1;text-align:center;direction:rtl}
+@keyframes bl{50%{opacity:.2}}
+.rec .ib{color:#ef4444}
+.bb.pic{padding:3px;max-width:75%}
+.bb.pic img{display:block;width:260px;max-width:100%;border-radius:11px;background:#0001;object-fit:cover;min-height:120px;cursor:pointer}
+.bb.pic .cap{padding:4px 6px 0}
+.bb.pic .mt.ov{position:relative;margin:-26px 6px 4px 0;color:#fff;text-shadow:0 1px 2px #0008;float:left}
+.aud{display:flex;align-items:center;gap:10px;width:230px;max-width:100%;direction:ltr;padding:2px 0}
+.aud .pl{width:38px;height:38px;border-radius:50%;border:0;background:var(--or);color:#fff;flex:none;display:flex;align-items:center;justify-content:center}
+.aud .pl svg{width:18px;height:18px}
+.aud .pr{flex:1;height:5px;border-radius:3px;background:#0002;position:relative;cursor:pointer}
+.aud .pr i{position:absolute;inset:0 auto 0 0;background:var(--or);border-radius:3px;width:0}
+.aud .ad{font-size:12px;color:var(--mut);min-width:34px}
+.viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
+.viewer img{max-width:100%;max-height:100%}
+.viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
+.prev img{display:block;max-width:100%;max-height:55vh;margin:0 auto 12px;border-radius:12px}
 /* רשימות */
 .lst{flex:1;min-height:0;overflow-y:auto;background:var(--card);padding-bottom:90px}
 .row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:11px 14px;text-align:start}
@@ -198,8 +219,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 </header>
 <main class="chat" id="chat" hidden></main>
 <footer class="bar" id="bar" hidden>
-  <div class="inp"><textarea id="tx" rows="1" placeholder="הודעה" oninput="grow()" onkeydown="key(event)"></textarea></div>
-  <button class="snd" onclick="send()" aria-label="שליחה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.6 22 12 2.5 3.4l.01 6.7L16 12 2.51 13.9z"/></svg></button>
+  <div class="inp" id="inpBox"><textarea id="tx" rows="1" placeholder="הודעה" oninput="grow()" onkeydown="key(event)"></textarea>
+    <button class="ib" onclick="$('fileG').click()" aria-label="צירוף תמונה"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 11.5l-8.5 8.5a5 5 0 0 1-7-7L14 4.5a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7.5"/></svg></button>
+    <button class="ib" id="camBtn" onclick="$('fileC').click()" aria-label="מצלמה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3 7.2 5H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3.2L15 3zm3 15a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-2a3 3 0 1 0 0-6 3 3 0 0 0 0 6z"/></svg></button></div>
+  <div class="rec" id="recBox" hidden><span class="rech">מקליט…</span><span id="recT">0:00</span><i class="rdot"></i><button class="ib" onclick="recCancel()" aria-label="ביטול"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button></div>
+  <button class="snd" id="snd" onclick="sndClick()" aria-label="הקלטה"></button>
+  <input type="file" id="fileG" accept="image/*" hidden onchange="gotImg(this)">
+  <input type="file" id="fileC" accept="image/*" capture="environment" hidden onchange="gotImg(this)">
 </footer>
 
 <script>
@@ -330,7 +356,7 @@ function drawList(){
     const tk=me?tickFor(c,c.last.t):'';
     return `<button class="row" onclick="openChat('${esc(c.id)}')"><div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx">
     <div class="l1"><b>${esc(c.name)}${on?'<i class="on"></i>':''}</b><small class="${c.unread?'nw':''}">${c.last?(dayName(c.last.t)==='היום'?T(c.last.t):dayName(c.last.t)):''}</small></div>
-    <div class="l2">${tk}<span>${c.last?esc(who+c.last.x):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.unread?`<i class="cnt">${c.unread}</i>`:''}</div></div></button>`}).join('')
+    <div class="l2">${tk}<span>${c.last?esc(who+(c.last.x||(c.last.k==='img'?'📷 תמונה':c.last.k==='aud'?'🎤 הקלטה':''))):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.unread?`<i class="cnt">${c.unread}</i>`:''}</div></div></button>`}).join('')
     :`<div class="empty">${IS_A?'עוד אין שיחות.<br>לוחצים על ＋ כדי להתחיל התכתבות חדשה.':'עוד אין הודעות.'}</div>`;
   $('cList').innerHTML=h;
 }
@@ -406,7 +432,7 @@ function openChat(id){
   CUR=id;VIEW='chat';const L=MSGS[id]||[];
   const ml=Math.max(0,...L.filter(mine).map(m=>m.t)),ch=chatOf(id),lastRead=ch?Date.now():0;
   UNREAD_AT=0;if(ch&&ch.unread){const ot=L.filter(m=>!mine(m)&&m.t>ml);UNREAD_AT=ot.length?ot[Math.max(0,ot.length-ch.unread)].t-1:0}
-  only('cHd','chat','bar');head();sub();
+  only('cHd','chat','bar');head();sub();sndIcon();if(PLAY.on){AUD.pause();PLAY={id:null,on:false,p:0}}
   if(L.length||ch)render();else $('chat').innerHTML='<div class="empty">טוען…</div>';
   SINCE=0;sync(true);loop(3000);
 }
@@ -432,12 +458,23 @@ function render(keepPos){
     const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
     const tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
     const nm=ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
-    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}"><div class="bb">${nm}${linkify(m.x)}<span class="mt">${tk}${T(m.t)}</span></div></div>`;
+    const mt=`<span class="mt">${tk}${T(m.t)}</span>`;let body;
+    if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
+      body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}<img data-f="${esc(m.id)}" ${u?`src="${u}"`:''} style="${ar}" onclick="viewImg('${esc(m.id)}')" alt="">${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
+    else if(m.k==='aud'){const pl=PLAY.id===m.id&&PLAY.on;
+      body=`<div class="bb">${nm}<div class="aud" data-a="${esc(m.id)}"><button class="pl" onclick="play('${esc(m.id)}')">${pl?IC_PAUSE:IC_PLAY}</button><div class="pr" onclick="seek(event,'${esc(m.id)}')"><i style="width:${PLAY.id===m.id?PLAY.p:0}%"></i></div><span class="ad">${dur(m.d)}</span></div>${mt}</div>`}
+    else body=`<div class="bb">${nm}${linkify(m.x)}${mt}</div>`;
+    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}">${body}</div>`;
     prev=m;
   }
-  if(box.innerHTML!==h){box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight}
+  if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight;hydrate()}
 }
-function grow(){const t=$('tx');t.style.height='44px';t.style.height=Math.min(t.scrollHeight,140)+'px'}
+const IC_SEND='<svg class="sv" viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.6 22 12 2.5 3.4l.01 6.7L16 12 2.51 13.9z"/></svg>';
+const IC_MIC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>';
+const IC_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',IC_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
+function sndIcon(){const has=$('tx').value.trim()||REC;$('snd').innerHTML=has?IC_SEND:IC_MIC;$('snd').setAttribute('aria-label',has?'שליחה':'הקלטה');$('camBtn').hidden=!!$('tx').value.trim()}
+function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();else recStart()}
+function grow(){sndIcon();const t=$('tx');t.style.height='44px';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 function key(e){if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}}
 async function send(){
   const t=$('tx'),text=t.value.trim();if(!text||!CUR)return;
@@ -474,6 +511,79 @@ async function delContact(){
   const ch=chatOf(CUR);if(!ch||!confirm(`לבטל את הגישה של ${ch.name}? ההודעות נשמרות.`))return;
   const r=await call({a:'c_del',email:ch.peer});if(r.ok){toast('הגישה בוטלה');showList()}else toast(er(r));
 }
+
+/* ---------- תמונות והקלטות ---------- */
+let REC=null,BURL={},PLAY={id:null,on:false,p:0},AUD=new Audio();
+const dur=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const b64=b=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(b)});
+/* קבצים שהורדו נשמרים בטלפון, כדי שלא יורדו שוב */
+async function cacheGet(id){try{const c=await caches.open('msg-files');const r=await c.match('/msgfile/'+id);return r?await r.blob():null}catch(e){return null}}
+async function cachePut(id,blob){try{const c=await caches.open('msg-files');await c.put('/msgfile/'+id,new Response(blob))}catch(e){}}
+const LOADING={};
+function getBlob(id){
+  if(BURL[id])return Promise.resolve(BURL[id]);
+  if(LOADING[id])return LOADING[id];
+  return LOADING[id]=(async()=>{
+    let b=await cacheGet(id);
+    if(!b){const r=await call({a:'file',id});if(!r.ok){delete LOADING[id];return null}
+      const bin=atob(r.data),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+      b=new Blob([u],{type:r.mime});cachePut(id,b)}
+    return BURL[id]=URL.createObjectURL(b);
+  })();
+}
+function hydrate(){document.querySelectorAll('#chat img[data-f]:not([src])').forEach(im=>getBlob(im.dataset.f).then(u=>{if(u)im.src=u}))}
+function viewImg(id){const u=BURL[id];if(!u)return;const d=document.createElement('div');d.className='viewer';d.innerHTML=`<img src="${u}" alt=""><button aria-label="סגירה">✕</button>`;d.onclick=()=>d.remove();document.body.append(d)}
+/* תמונה: מקטינים לפני השליחה, מציגים תצוגה מקדימה עם אפשרות לכיתוב */
+async function gotImg(inp){
+  const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  let bmp;try{bmp=await createImageBitmap(f)}catch(e){toast('לא הצלחתי לפתוח את התמונה');return}
+  const k=Math.min(1,1600/Math.max(bmp.width,bmp.height)),w=Math.round(bmp.width*k),h=Math.round(bmp.height*k);
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;cv.getContext('2d').drawImage(bmp,0,0,w,h);
+  const blob=await new Promise(ok=>cv.toBlob(ok,'image/jpeg',.8));
+  const url=URL.createObjectURL(blob),d=document.createElement('div');d.className='sheet';
+  d.innerHTML=`<div class="prev"><img src="${url}" alt=""><textarea class="fld" id="capIn" rows="1" placeholder="הוספת כיתוב…" style="resize:none"></textarea>
+    <button class="btn" id="capGo">שליחה ➤</button><button class="lnk" style="width:100%" id="capNo">ביטול</button></div>`;
+  document.body.append(d);
+  $('capNo').onclick=()=>{d.remove();URL.revokeObjectURL(url)};
+  $('capGo').onclick=()=>{const cap=$('capIn').value.trim();d.remove();sendFile('img',blob,url,{w,h},cap)};
+}
+async function sendFile(kind,blob,url,meta,cap){
+  if(!CUR)return;const id=CUR,tmp=Object.assign({id:'p'+Date.now(),f:myId(),x:cap||'',t:Date.now(),pend:1,k:kind},meta);
+  BURL[tmp.id]=url;(MSGS[id]=MSGS[id]||[]).push(tmp);UNREAD_AT=0;render();
+  const r=await call(Object.assign({a:'send',chat:id,kind,mime:blob.type,data:await b64(blob),text:cap||''},meta));
+  MSGS[id]=MSGS[id].filter(m=>m!==tmp);
+  if(r.ok){BURL[r.msg.id]=url;cachePut(r.msg.id,blob);if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}
+  else toast((kind==='img'?'התמונה':'ההקלטה')+' לא נשלחה: '+er(r));
+  if(CUR===id)render();
+}
+/* הקלטה: לחיצה על המיקרופון מתחילה, ➤ שולח, 🗑 מבטל. עד 5 דקות */
+async function recStart(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){toast('הדפדפן הזה לא תומך בהקלטה');return}
+  let st;try{st=await navigator.mediaDevices.getUserMedia({audio:true})}catch(e){toast('צריך לאשר גישה למיקרופון');return}
+  const mime=['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'].find(t=>MediaRecorder.isTypeSupported(t))||'';
+  const mr=new MediaRecorder(st,mime?{mimeType:mime,audioBitsPerSecond:32000}:{}),ch=[];
+  REC={mr,st,ch,t0:Date.now(),send:false,tm:setInterval(()=>{const s=(Date.now()-REC.t0)/1000;$('recT').textContent=dur(s);if(s>=300)recStop(true)},250)};
+  mr.ondataavailable=e=>{if(e.data.size)ch.push(e.data)};
+  mr.onstop=()=>{const R=REC;REC=null;clearInterval(R.tm);R.st.getTracks().forEach(t=>t.stop());$('recBox').hidden=true;$('inpBox').hidden=false;sndIcon();
+    const secs=(Date.now()-R.t0)/1000;if(!R.send||secs<1)return;
+    const blob=new Blob(ch,{type:(mr.mimeType||mime||'audio/webm').split(';')[0]});sendFile('aud',blob,URL.createObjectURL(blob),{d:Math.round(secs)},'')};
+  mr.start(250);$('recT').textContent='0:00';$('inpBox').hidden=true;$('recBox').hidden=false;sndIcon();try{navigator.vibrate&&navigator.vibrate(40)}catch(e){}
+}
+function recStop(send){if(!REC)return;REC.send=send;REC.mr.stop()}
+function recCancel(){recStop(false)}
+/* נגן אחד לכל ההקלטות */
+function audEl(id){return document.querySelector(`#chat .aud[data-a="${CSS.escape(id)}"]`)}
+function audUi(){const e=PLAY.id&&audEl(PLAY.id);if(!e)return;e.querySelector('.pl').innerHTML=PLAY.on?IC_PAUSE:IC_PLAY;e.querySelector('.pr i').style.width=PLAY.p+'%';
+  if(PLAY.on||AUD.currentTime)e.querySelector('.ad').textContent=dur(AUD.currentTime)}
+AUD.ontimeupdate=()=>{PLAY.p=AUD.duration&&isFinite(AUD.duration)?AUD.currentTime/AUD.duration*100:0;audUi()};
+AUD.onended=()=>{const id=PLAY.id;PLAY={id,on:false,p:0};AUD.currentTime=0;audUi();const e=audEl(id),m=(MSGS[CUR]||[]).find(x=>x.id===id);if(e&&m)e.querySelector('.ad').textContent=dur(m.d)};
+async function play(id){
+  if(PLAY.id===id&&PLAY.on){AUD.pause();PLAY.on=false;audUi();return}
+  if(PLAY.id!==id){const old=PLAY.id;AUD.pause();PLAY={id,on:false,p:0};const e=old&&audEl(old);if(e){e.querySelector('.pl').innerHTML=IC_PLAY;e.querySelector('.pr i').style.width='0'}
+    const u=await getBlob(id);if(!u){toast('ההקלטה לא נטענה');return}AUD.src=u}
+  try{await AUD.play();PLAY.on=true}catch(e){toast('לא הצלחתי לנגן את ההקלטה')}audUi();
+}
+function seek(ev,id){if(PLAY.id!==id||!AUD.duration||!isFinite(AUD.duration))return;const r=ev.currentTarget.getBoundingClientRect();AUD.currentTime=AUD.duration*Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width))}
 
 /* ---------- הורדה למסך הבית ---------- */
 let INST=null;

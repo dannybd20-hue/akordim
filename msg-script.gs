@@ -17,9 +17,21 @@ function setup() {
     ss.insertSheet('msgs').appendRow(['id', 'chat', 'from', 'text', 't']);
     P.setProperty('sheet', ss.getId());
   } else ss = ss_();
+  folder_();
   if (!ss.getSheetByName('chats')) ss.insertSheet('chats').appendRow(['id', 'type', 'name', 'members', 'created', 'active', 'reads']);
   Logger.log('מוכן. נשארו היום ' + MailApp.getRemainingDailyQuota() + ' מיילים לשליחה.');
 }
+
+function folder_() {
+  const P = PropertiesService.getScriptProperties();
+  let id = P.getProperty('folder');
+  if (id) { try { return DriveApp.getFolderById(id); } catch (x) {} }
+  const f = DriveApp.createFolder('הודעות – תמונות והקלטות');
+  P.setProperty('folder', f.getId());
+  return f;
+}
+const MIMES = ['image/jpeg', 'image/png', 'image/webp', 'audio/webm', 'audio/mp4', 'audio/ogg', 'audio/mpeg', 'audio/aac'];
+const LABEL = { img: '📷 תמונה', aud: '🎤 הקלטה' };
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function doGet() { return out_({ ok: true, app: 'msg', v: 2 }); }
@@ -61,7 +73,10 @@ function msgs_(ss) {
   for (let i = 1; i < v.length; i++) {
     let chat = String(v[i][1]).toLowerCase(), f = String(v[i][2]);
     if (chat.indexOf(':') < 0) { if (f === 'u') f = chat; chat = 'p:' + chat; }
-    r.push({ id: String(v[i][0]), c: chat, f, x: String(v[i][3]), t: +v[i][4] });
+    const m = { id: String(v[i][0]), c: chat, f, x: String(v[i][3]), t: +v[i][4] };
+    const k = String(v[i][5] || '');
+    if (k) { m.k = k; m.fid = String(v[i][6] || ''); try { Object.assign(m, JSON.parse(v[i][7] || '{}')); } catch (x) {} }
+    r.push(m);
   }
   return r;
 }
@@ -115,6 +130,7 @@ function route_(d) {
     return sync_(d, me);
   }
   if (d.a === 'send') return send_(d, me);
+  if (d.a === 'file') return file_(d, me);
   if (me !== 'a') return out_({ ok: false, error: 'admin' });
   return admin_(d);
 }
@@ -138,14 +154,15 @@ function sync_(d, me) {
       members: parts_(ch).map(p => ({ e: p, n: name(p) })),
       unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
-      last: last ? { x: last.x.slice(0, 80), t: last.t, f: last.f, n: name(last.f) } : null };
+      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: name(last.f) } : null };
     if (ch.type === 'p') o.peer = others[0];
     return o;
   });
   const r = { ok: true, now, me, myName: name(me), chats };
+  const pub = m => { const o = Object.assign({}, m); delete o.fid; return o; };
   if (d.chat) {
     const ch = Ch.list.find(x => x.id === d.chat);
-    if (ch && canSee_(ch, me, U)) r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since);
+    if (ch && canSee_(ch, me, U)) r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since).map(pub);
   }
   if (me === 'a') {
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email) }));
@@ -156,16 +173,36 @@ function sync_(d, me) {
 }
 
 function send_(d, me) {
-  const text = cut_(d.text, MAX_TEXT).trim();
-  if (!text) return out_({ ok: false, error: 'empty' });
+  const text = cut_(d.text, MAX_TEXT).trim(), kind = d.kind === 'img' || d.kind === 'aud' ? d.kind : '';
+  if (!text && !kind) return out_({ ok: false, error: 'empty' });
   const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === d.chat);
   if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
   const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
-  ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t]);
+  let fid = '', meta = {};
+  if (kind) {
+    const mime = String(d.mime || '').split(';')[0];
+    if (MIMES.indexOf(mime) < 0 || !d.data || String(d.data).length > 14000000) return out_({ ok: false, error: 'file' });
+    const ext = mime.split('/')[1];
+    fid = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(d.data), mime, id + '.' + ext)).getId();
+    meta = { mime };
+    if (kind === 'aud') meta.d = Math.min(3600, Math.round(+d.d || 0));
+    if (kind === 'img') { meta.w = Math.round(+d.w || 0); meta.h = Math.round(+d.h || 0); }
+  }
+  ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, kind ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
-  notify_(ch, me, text, U);
-  return out_({ ok: true, msg: { id, c: ch.id, f: me, x: text, t } });
+  notify_(ch, me, text || LABEL[kind], U);
+  return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, kind ? Object.assign({ k: kind }, meta) : {}) });
+}
+
+// הורדת תמונה/הקלטה: רק למי שרואה את השיחה
+function file_(d, me) {
+  const ss = ss_(), U = users_(ss), m = msgs_(ss).find(x => x.id === String(d.id));
+  if (!m || !m.fid) return out_({ ok: false, error: 'nofile' });
+  const ch = chats_(ss, null).list.find(x => x.id === m.c);
+  if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
+  const b = DriveApp.getFileById(m.fid).getBlob();
+  return out_({ ok: true, mime: m.mime || b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
 }
 
 function notify_(ch, me, text, U) {

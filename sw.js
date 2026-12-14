@@ -1,7 +1,7 @@
 // שומר את האתר במכשיר כדי שייפתח גם בלי אינטרנט.
 // תמיד מנסה קודם את הגרסה העדכנית מהרשת; העותק השמור משמש רק כשאין חיבור.
 // בקשות לענן (Google Apps Script) לא עוברות כאן בכלל.
-const CACHE = 'akordim-v375';
+const CACHE = 'akordim-v376';
 const FILES = ['./', 'index.html', 'chords.html', 'maaser.html', 'tromot.html', 'meds.html', 'invoices.html', 'vaad.html', 'msg.html', 'msg-manifest.json', 'icons/msg.svg', 'icons/msg-192.png', 'icons/uh-bg.png', 'forms.html', 'retake.html', 'cert.js', 'maaser-core.js', 'presence.js', 'manifest.json', 'icons/apps-192.png', 'icons/apps-512.png'];
 
 self.addEventListener('install', e => {
@@ -9,7 +9,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
-    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(ks => Promise.all(ks.filter(k => k !== CACHE && k !== 'msg-files').map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
