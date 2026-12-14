@@ -195,7 +195,6 @@ function send_(d, me) {
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, kind ? Object.assign({ k: kind }, meta) : {}) });
 }
 
-// הורדת תמונה/הקלטה: רק למי שרואה את השיחה
 function file_(d, me) {
   const ss = ss_(), U = users_(ss), m = msgs_(ss).find(x => x.id === String(d.id));
   if (!m || !m.fid) return out_({ ok: false, error: 'nofile' });
@@ -249,7 +248,6 @@ function login_(d) {
     let u = list.find(x => x.email === email);
     const tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
     if (!u) {
-      // נרשם לבד: נוצרת בקשה שמחכה לאישור של דני
       const name = c.get('nm_' + email) || email.split('@')[0];
       sh.appendRow([email, name, Date.now(), sha_(tok), 0, 0, 0, false, 'P', 0]);
       bumpIds_(['a']);
