@@ -1,17 +1,11 @@
-// Apps Script להודעות (msg.html): צ'אט בסגנון וואטסאפ בין דני למתנדבים.
-// פרויקט Apps Script חדש ונפרד. ההודעות נשמרות בגיליון גוגל שהסקריפט יוצר לבד (setup).
-// מתנדב נכנס עם המייל שלו: מקבל למייל קוד בן 6 ספרות, ומאז המכשיר זוכר אותו.
-// רק מייל שדני הוסיף ברשימה יכול לקבל קוד.
-// ADMIN_PASSWORD: הסיסמה הראשית של דף הבית. רק איתה רואים את כל השיחות ומוסיפים מתנדבים.
 const ADMIN_PASSWORD = 'כתוב-כאן-את-הסיסמה-הראשית';
 const ADMIN_NAME = 'דני בן דוד';
 const SITE = 'https://dannybd20-hue.github.io/akordim/msg.html';
 
-const SEEN_MS = 3 * 60000;     // מי שלא פתח את הצ'אט 3 דקות מקבל התראה למייל על הודעה חדשה
-const NOTIFY_GAP = 20 * 60000; // לכל היותר התראה אחת במייל כל 20 דקות לכל שיחה
+const SEEN_MS = 3 * 60000;
+const NOTIFY_GAP = 20 * 60000;
 const MAX_TEXT = 4000, MAX_TOKENS = 5;
 
-/* מריצים פעם אחת מתוך העורך: יוצר את הגיליון ומבקש הרשאות (גיליון + שליחת מייל) */
 function setup() {
   const P = PropertiesService.getScriptProperties();
   if (!P.getProperty('sheet')) {
@@ -34,7 +28,6 @@ function sha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_
 function ss_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('sheet')); }
 const C = () => CacheService.getScriptCache();
 
-/* ---------- טבלת המתנדבים ---------- */
 const UC = { email: 0, name: 1, added: 2, tokens: 3, seenU: 4, readU: 5, readA: 6, active: 7, notU: 8, notA: 9 };
 function users_() {
   const sh = ss_().getSheetByName('users'), v = sh.getDataRange().getValues();
@@ -50,7 +43,6 @@ function user_(email) { const U = users_(); return { sh: U.sh, u: U.list.find(x 
 function setU_(sh, u, key, val) { sh.getRange(u.row, UC[key] + 1).setValue(val); u[key] = val; }
 function bump_(email) { const t = String(Date.now()); C().put('v_' + email, t, 21600); C().put('v_all', t, 21600); }
 
-/* ---------- הודעות ---------- */
 function msgs_(email, since) {
   const v = ss_().getSheetByName('msgs').getDataRange().getValues(), r = [];
   for (let i = 1; i < v.length; i++) {
@@ -62,12 +54,11 @@ function msgs_(email, since) {
 }
 function add_(email, from, text) {
   const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
-  ss_().getSheetByName('msgs').appendRow([id, email, from, "'" + text, t]); // ' כדי שגוגל לא יהפוך טקסט לנוסחה או למספר
+  ss_().getSheetByName('msgs').appendRow([id, email, from, "'" + text, t]);
   bump_(email);
   return { id, e: email, f: from, x: text, t };
 }
 
-/* ---------- ראשי ---------- */
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false }); }
@@ -77,7 +68,6 @@ function doPost(e) {
   } catch (x) { return out_({ ok: false, error: 'server', msg: String(x) }); }
 }
 
-/* ---------- מתנדב ---------- */
 function volunteer_(d) {
   const email = mail_(d.email);
   if (!okMail_(email)) return out_({ ok: false, error: 'email' });
@@ -86,7 +76,7 @@ function volunteer_(d) {
   if (d.a === 'u_code') {
     const { u } = user_(email);
     if (!u || !u.active) return out_({ ok: false, error: 'not_allowed' });
-    if (c.get('cd_' + email)) return out_({ ok: false, error: 'wait' }); // קוד אחד לדקה
+    if (c.get('cd_' + email)) return out_({ ok: false, error: 'wait' });
     const code = String(Math.floor(100000 + Math.random() * 900000));
     c.put('code_' + email, sha_(code), 600); c.put('try_' + email, '0', 600); c.put('cd_' + email, '1', 60);
     MailApp.sendEmail({ to: email, name: ADMIN_NAME,
@@ -114,7 +104,6 @@ function volunteer_(d) {
     } finally { lock.releaseLock(); }
   }
 
-  // מכאן: צריך טוקן תקף. בדיקה מהירה מהזיכרון הזמני, כדי שבדיקה כל כמה שניות לא תפתח את הגיליון
   const th = sha_(cut_(d.token, 100));
   if (d.a === 'u_sync') {
     c.put('su_' + email, String(Date.now()), 21600);
@@ -137,7 +126,6 @@ function volunteer_(d) {
     if (!text) return out_({ ok: false, error: 'empty' });
     const m = add_(email, 'u', text), now = Date.now();
     setU_(sh, u, 'seenU', now); setU_(sh, u, 'readU', now);
-    // התראה לדני במייל אם הוא לא בצ'אט עכשיו
     const aSeen = +(C().get('aseen') || 0);
     if (now - aSeen > SEEN_MS && now - u.notA > NOTIFY_GAP) {
       setU_(sh, u, 'notA', now);
@@ -160,7 +148,6 @@ function volunteer_(d) {
   return out_({ ok: false });
 }
 
-/* ---------- מנהל (דני) ---------- */
 function fails_() { return Number(C().get('fails') || 0); }
 function admin_(d) {
   if (fails_() >= 5) return out_({ ok: false, error: 'locked' });
@@ -172,7 +159,6 @@ function admin_(d) {
   C().put('aseen', String(now), 21600);
 
   if (d.a === 'a_list') {
-    // בדיקה מהירה: אם שום דבר לא השתנה מאז הפעם הקודמת, לא פותחים את הגיליון
     const v = +(C().get('v_all') || 0);
     if (d.since && v && v <= +d.since) return out_({ ok: true, same: true, now });
     const { list } = users_(), all = msgs_('', 0), by = {};
@@ -213,7 +199,7 @@ function admin_(d) {
   const { sh, u } = user_(email);
   if (!u) return out_({ ok: false, error: 'nouser' });
 
-  if (d.a === 'a_del') { // מבטל גישה (ההודעות נשארות בגיליון)
+  if (d.a === 'a_del') {
     setU_(sh, u, 'active', false); setU_(sh, u, 'tokens', ''); bump_(email);
     return out_({ ok: true });
   }
@@ -231,7 +217,6 @@ function admin_(d) {
     if (!text) return out_({ ok: false, error: 'empty' });
     const m = add_(email, 'a', text);
     setU_(sh, u, 'readA', now);
-    // התראה למתנדב במייל אם הוא לא בצ'אט עכשיו
     const su = Math.max(u.seenU, +(C().get('su_' + email) || 0));
     if (now - su > SEEN_MS && now - u.notU > NOTIFY_GAP) {
       setU_(sh, u, 'notU', now);
