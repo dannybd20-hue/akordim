@@ -41,6 +41,10 @@
             android:turnScreenOn="true"
             android:theme="@style/IncomingTheme" />
 
+        <receiver
+            android:name=".ReplyReceiver"
+            android:exported="false" />
+
         <service
             android:name=".FcmService"
             android:exported="false">

@@ -79,6 +79,13 @@ class FcmService : FirebaseMessagingService() {
                 .setCategory(NotificationCompat.CATEGORY_MESSAGE)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
 
+            // "השב" ישר מההתראה
+            val rIn = androidx.core.app.RemoteInput.Builder("reply").setLabel("תשובה…").build()
+            val rPi = PendingIntent.getBroadcast(c, nid + 2,
+                Intent(c, ReplyReceiver::class.java).putExtra("chat", chat).putExtra("nid", nid),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE)
+            b.addAction(NotificationCompat.Action.Builder(R.drawable.ic_stat, "השב", rPi).addRemoteInput(rIn).setAllowGeneratedReplies(true).build())
+
             if (fs) {
                 val full = Intent(c, IncomingActivity::class.java)
                     .putExtra("chat", chat).putExtra("title", title).putExtra("body", body).putExtra("nid", nid)

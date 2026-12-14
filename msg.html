@@ -452,7 +452,7 @@ async function adminLogin(){
 }
 function logout(){
   stop();if(lg('msg_push_on'))pushToggle(false);
-  if(NATIVE){try{const tk=NATIVE.getToken();if(tk)call({a:'push_unsub',fcm:tk})}catch(e){}lp('msg_fcm',null)}caches.delete('msg-auth').catch(()=>{});
+  if(NATIVE){try{const tk=NATIVE.getToken();if(tk)call({a:'push_unsub',fcm:tk})}catch(e){}lp('msg_fcm',null);try{NATIVE.setAuth&&NATIVE.setAuth('{}')}catch(e){}}caches.delete('msg-auth').catch(()=>{});
   if(IS_A){lp('msg_admin',null);ADMINPW='';IS_A=false;if(FROM_HUB)goHome();else only('vLogin');return}
   call({a:'logout'});lp(CK(),null);lp('msg_token',null);ME.token='';$('em').value=ME.email;only('vLogin');
 }
@@ -1308,6 +1308,7 @@ const APK_URL='https://github.com/dannybd20-hue/akordim/releases/latest/download
 const isAndroid=/Android/i.test(navigator.userAgent);
 async function appReg(tk){
   if(!NATIVE)return;
+  try{NATIVE.setAuth&&NATIVE.setAuth(JSON.stringify({api:API,auth:auth()}))}catch(e){}
   try{tk=tk||NATIVE.getToken()}catch(e){tk=''}
   if(!tk)return;
   const k=(IS_A?'a':ME.email)+'|'+tk;if(lg('msg_fcm')===k)return;

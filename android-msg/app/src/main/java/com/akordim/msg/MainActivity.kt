@@ -212,6 +212,7 @@ class MainActivity : Activity() {
         // הגדרות לכל שיחה: מסך מלא (fs), צליל (snd + sndName)
         @JavascriptInterface fun getChatPrefs(chat: String): String = App.prefs(this@MainActivity).getString("c_$chat", "{}") ?: "{}"
         @JavascriptInterface fun setChatPrefs(chat: String, json: String) { App.prefs(this@MainActivity).edit().putString("c_$chat", json).apply() }
+        @JavascriptInterface fun setAuth(json: String) { App.prefs(this@MainActivity).edit().putString("auth", json).apply() }
         @JavascriptInterface fun setMuted(json: String) { App.prefs(this@MainActivity).edit().putString("muted", json).apply() }
 
         @JavascriptInterface fun pickSound(chat: String) = runOnUiThread {
