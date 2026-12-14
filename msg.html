@@ -77,6 +77,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pop.in{transform:none}
 .pop .tx{flex:1;min-width:0}.pop b{display:block;font-size:15.5px}.pop span{display:block;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .inst.ntf{background:#fff7d6;color:#92400e}
+.rc{font-size:11.5px;color:var(--tick);font-weight:700;margin-inline-end:2px}
+.bb.mine-g{cursor:pointer}
+.inf .r{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--bd)}
+.inf .r small{color:var(--mut);direction:ltr}
+.inf h4{margin:12px 0 4px;font-size:15px}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -464,7 +469,8 @@ function render(keepPos){
     const dn=dayName(m.t);if(dn!==lastDay){h+=`<div class="day">${dn}</div>`;lastDay=dn;prev=null}
     if(UNREAD_AT>0&&!unrDone&&!mine(m)&&m.t>UNREAD_AT){const n=L.filter(x=>!mine(x)&&x.t>UNREAD_AT).length;h+=`<div class="unr">${n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו'}</div>`;unrDone=true;prev=null}
     const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
-    const tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
+    let tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
+    if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
     const nm=ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
     const mt=`<span class="mt">${tk}${T(m.t)}</span>`;let body;
     if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
@@ -472,7 +478,8 @@ function render(keepPos){
     else if(m.k==='aud'){const pl=PLAY.id===m.id&&PLAY.on;
       body=`<div class="bb">${nm}<div class="aud" data-a="${esc(m.id)}"><button class="pl" onclick="play('${esc(m.id)}')">${pl?IC_PAUSE:IC_PLAY}</button><div class="pr" onclick="seek(event,'${esc(m.id)}')"><i style="width:${PLAY.id===m.id?PLAY.p:0}%"></i></div><span class="ad">${dur(m.d)}</span></div>${mt}</div>`}
     else body=`<div class="bb">${nm}${linkify(m.x)}${mt}</div>`;
-    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}">${body}</div>`;
+    const tap=me&&!m.pend&&ch.type==='g'?` onclick="msgInfo('${esc(m.id)}',event)"`:'';
+    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}"${tap}>${body}</div>`;
     prev=m;
   }
   if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight;hydrate()}
@@ -492,6 +499,23 @@ async function send(){
   MSGS[id]=MSGS[id].filter(m=>m!==tmp);
   if(r.ok){if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}else{toast('ההודעה לא נשלחה: '+er(r));if(!t.value){t.value=text;grow()}}
   if(CUR===id)render();
+}
+/* בקבוצה: לחיצה על הודעה שלי מראה מי קרא, למי הגיעה ומי עוד לא */
+function msgInfo(id,ev){
+  if(ev&&ev.target.closest('a,button,img,.pr'))return;
+  const ch=chatOf(CUR),m=(MSGS[CUR]||[]).find(x=>x.id===id);if(!ch||!m)return;
+  const nm=e=>esc(((ch.members.find(x=>x.e===e)||{}).n)||e),R=ch.reads||{};
+  const read=[],got=[],wait=[];
+  for(const p of others(ch)){const rt=R[p]||0,sn=Math.max(SEEN[p]||0,((CONTACTS.find(x=>x.e===p)||{}).seen)||0);
+    if(rt>=m.t)read.push([p,rt]);else if(sn>m.t)got.push(p);else wait.push(p)}
+  const when=t=>(dayName(t)==='היום'?'':dayName(t)+' ')+T(t);
+  const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+  d.innerHTML=`<div class="inf"><h3>פרטי ההודעה</h3><div style="color:var(--mut);font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(m.x||(m.k==='img'?'📷 תמונה':m.k==='aud'?'🎤 הקלטה':''))}</div>
+    <h4 style="color:var(--tick)">✓✓ נקראה (${read.length})</h4>${read.sort((a,b)=>a[1]-b[1]).map(([p,t])=>`<div class="r"><span>${nm(p)}</span><small>${when(t)}</small></div>`).join('')||'<div class="r"><span style="color:var(--mut)">עוד אף אחד</span></div>'}
+    ${got.length?`<h4 style="color:var(--mut)">✓✓ הגיעה (${got.length})</h4>${got.map(p=>`<div class="r"><span>${nm(p)}</span></div>`).join('')}`:''}
+    ${wait.length?`<h4 style="color:var(--mut)">✓ עוד לא הגיעה (${wait.length})</h4>${wait.map(p=>`<div class="r"><span>${nm(p)}</span></div>`).join('')}`:''}
+    <button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove()">סגירה</button></div>`;
+  document.body.append(d);
 }
 function chatInfo(){
   const ch=chatOf(CUR);if(!ch||ch.type!=='g')return;

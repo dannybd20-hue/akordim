@@ -156,6 +156,7 @@ function sync_(d, me) {
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
       last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: name(last.f) } : null };
     if (ch.type === 'p') o.peer = others[0];
+    else o.reads = ch.reads;
     return o;
   });
   const r = { ok: true, now, me, myName: name(me), chats };
