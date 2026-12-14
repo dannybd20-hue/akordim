@@ -48,7 +48,7 @@ function users_(ss) {
   const sh = ss.getSheetByName('users'), v = sh.getDataRange().getValues(), list = [];
   for (let i = 1; i < v.length; i++) {
     const r = v[i];
-    list.push({ row: i + 1, email: String(r[0]).toLowerCase(), name: String(r[1] || ''), added: +r[2] || 0, tokens: String(r[3] || ''), active: isTrue_(r[7]), pending: String(r[8]) === 'P' });
+    list.push({ row: i + 1, email: String(r[0]).toLowerCase(), name: String(r[1] || ''), added: +r[2] || 0, tokens: String(r[3] || ''), active: isTrue_(r[7]), pending: String(r[8]) === 'P', photo: String(r[10] || '') });
   }
   return { sh, list };
 }
@@ -143,6 +143,9 @@ function route_(d) {
   if (d.a === 'push_sub') return pushSub_(d, me, true);
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
+  if (d.a === 'mute') return mute_(d, me);
+  if (d.a === 'me_photo') return mePhoto_(d, me);
+  if (d.a === 'uphoto') return uPhoto_(d);
   if (me !== 'a') return out_({ ok: false, error: 'admin' });
   return admin_(d);
 }
@@ -151,6 +154,7 @@ function seenMap_(ids) { const o = {}; (ids || []).slice(0, 50).forEach(id => o[
 function sync_(d, me) {
   const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), M = msgs_(ss), now = Date.now();
   const name = id => id === 'a' ? ADMIN_NAME : ((U.list.find(u => u.email === id) || {}).name || id);
+  const pvOf = id => photoOf_(id, U).slice(-10);
   if (d.rd) {
     const ch = Ch.list.find(x => x.id === d.rd);
     if (ch && canSee_(ch, me, U) && M.some(m => m.c === ch.id && m.f !== me && m.t > (ch.reads[me] || 0))) {
@@ -163,17 +167,17 @@ function sync_(d, me) {
     const ms = by[ch.id] || [], last = ms[ms.length - 1], others = parts_(ch).filter(p => p !== me);
     const o = { id: ch.id, type: ch.type, created: ch.created,
       name: ch.type === 'g' ? ch.name : (me === 'a' ? name(ch.members[0]) : ADMIN_NAME),
-      members: parts_(ch).map(p => ({ e: p, n: name(p) })),
+      members: parts_(ch).map(p => ({ e: p, n: name(p), p: pvOf(p) })),
       unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
       last: last ? { x: last.del ? '🚫 ההודעה נמחקה' : (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null,
       at: ms.some(m => m.f !== me && m.t > (ch.reads[me] || 0) && m.mn && m.mn.indexOf(me) >= 0) };
     o.reads = ch.reads;
-    if (ch.type === 'p') o.peer = others[0];
+    if (ch.type === 'p') { o.peer = others[0]; o.ppv = pvOf(others[0] || ''); }
     else { o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
     return o;
   });
-  const r = { ok: true, now, me, myName: name(me), chats };
+  const r = { ok: true, now, me, myName: name(me), myPhoto: pvOf(me), chats };
   const pub = m => { const o = Object.assign({}, m); delete o.fid; return o; };
   if (d.chat) {
     const ch = Ch.list.find(x => x.id === d.chat);
@@ -183,10 +187,11 @@ function sync_(d, me) {
     }
   }
   if (me === 'a') {
-    r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email) }));
+    r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email), p: u.photo.slice(-10) }));
     r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
   }
   r.seen = seenMap_(d.peek);
+  r.mute = mutes_()[me] || [];
   try { r.vapid = vapid_().pub; } catch (x) {}
   return out_(r);
 }
@@ -352,7 +357,49 @@ function pinfo_(ch, from, text, kind) {
   const body = (kind ? KL[kind] + (text ? ' · ' : '') : '') + String(text || '');
   return ch.type === 'g' ? { c: ch.id, t: ch.name, b: from + ': ' + body } : { c: ch.id, t: from, b: body, p: 1 };
 }
+// תמונת פרופיל: לכל משתמש קובץ בדרייב (עמודה K בגיליון users), למנהל בהגדרות הסקריפט
+function photoOf_(id, U) {
+  if (!id) return '';
+  if (id === 'a') return PropertiesService.getScriptProperties().getProperty('adminPhoto') || '';
+  return (U.list.find(u => u.email === id) || {}).photo || '';
+}
+function mePhoto_(d, me) {
+  const ss = ss_(), U = users_(ss);
+  let fid = '';
+  if (!d.remove) {
+    const mime = String(d.mime || '').split(';')[0];
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0 || !d.data || String(d.data).length > 3000000) return out_({ ok: false, error: 'file' });
+    fid = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(d.data), mime, 'user-' + (me === 'a' ? 'admin' : me.replace(/\W/g, '_')) + '.' + mime.split('/')[1])).getId();
+  }
+  const old = photoOf_(me, U);
+  if (old) { try { DriveApp.getFileById(old).setTrashed(true); } catch (x) {} }
+  if (me === 'a') PropertiesService.getScriptProperties().setProperty('adminPhoto', fid);
+  else { const u = U.list.find(x => x.email === me); if (!u) return out_({ ok: false }); U.sh.getRange(u.row, 11).setValue(fid); }
+  bumpIds_(['a'].concat(U.list.filter(u => u.active).map(u => u.email)));
+  return out_({ ok: true, pv: fid ? fid.slice(-10) : '' });
+}
+function uPhoto_(d) {
+  const id = String(d.e || ''), fid = photoOf_(id === 'a' ? 'a' : mail_(id), users_(ss_()));
+  if (!fid) return out_({ ok: false, error: 'nofile' });
+  const b = DriveApp.getFileById(fid).getBlob();
+  return out_({ ok: true, mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
+}
+// השתקת שיחה: לכל משתמש רשימת שיחות מושתקות. שיחה מושתקת לא שולחת לו פוש
+function mutes_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('mutes') || '{}'); } catch (x) { return {}; } }
+function mute_(d, me) {
+  const chat = cut_(d.chat, 120); if (!chat) return out_({ ok: false });
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const M = mutes_(), L = (M[me] || []).filter(x => x !== chat);
+    if (d.on) L.push(chat);
+    if (L.length) M[me] = L.slice(-200); else delete M[me];
+    PropertiesService.getScriptProperties().setProperty('mutes', JSON.stringify(M));
+    return out_({ ok: true, mute: L });
+  } finally { lock.releaseLock(); }
+}
 function push_(ids, info) {
+  if (info && info.c) { const M = mutes_(); ids = ids.filter(id => (M[id] || []).indexOf(info.c) < 0); }
+  if (!ids.length) return;
   const sh = subs_(), v = sh.getDataRange().getValues(), reqs = [], rows = [];
   let V = null, tok = null;
   for (let i = 1; i < v.length; i++) if (ids.indexOf(String(v[i][0])) >= 0) {

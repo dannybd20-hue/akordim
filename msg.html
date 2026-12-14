@@ -53,7 +53,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .empty{text-align:center;color:var(--mut);margin:40px 20px;font-size:15px;line-height:1.7}
 .bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 10px 10px;background:var(--bg)}
 .inp{flex:1;display:flex;align-items:flex-end;background:var(--card);border-radius:26px;padding:4px 16px;box-shadow:0 1px 2px #0000001a;min-height:50px}
-.inp textarea{flex:1;border:0;outline:0;background:none;color:var(--tx);font:16.5px/1.4 Heebo,sans-serif;resize:none;max-height:140px;padding:10px 0;height:44px}
+.inp textarea{flex:1;border:0;outline:0;background:none;color:var(--tx);font:calc(16.5px*var(--tz,1))/1.4 Heebo,sans-serif;resize:none;max-height:140px;padding:10px 0;height:44px}
 .snd{width:50px;height:50px;border-radius:50%;border:0;background:var(--or);color:#fff;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #ef641855}
 .snd svg{width:24px;height:24px}.snd svg.sv{transform:scaleX(-1)}
 .ib{border:0;background:none;color:var(--mut);padding:10px 6px;flex:none;display:flex;align-items:center}
@@ -169,6 +169,18 @@ button{font:inherit;color:inherit;cursor:pointer}
 .srch input{flex:1;min-width:0;border:0;border-bottom:2px solid var(--or);background:none;color:var(--tx);font:17px Heebo,sans-serif;padding:6px 2px;outline:0}
 .srch .sn{font-size:13px;color:var(--mut);min-width:42px;text-align:center;direction:ltr}
 mark{background:#fde047;color:inherit;border-radius:3px;padding:0 1px}
+.hb.nwb{width:auto;padding:0 14px;font:700 15px Heebo,sans-serif;color:#fff;background:var(--or);border-radius:20px;height:38px;white-space:nowrap}
+@media (min-width:760px){#fab{display:none!important}}
+.av.ph{background-size:cover;background-position:center;color:transparent}.av.big2{width:64px;height:64px;font-size:22px}.camb{position:absolute;bottom:-2px;left:-4px;background:var(--card);border-radius:50%;font-size:15px;padding:2px;box-shadow:0 1px 3px #0003}
+.mrow2{display:flex;align-items:center;gap:10px;padding:4px 0}.av.sm{width:32px;height:32px;font-size:13px;flex:none}
+.l2 .mut{font-style:normal;font-size:13px;opacity:.7;flex:none}.cnt.mu{background:#9ca3af!important}
+/* גודל כתב (הגדרות): מכפיל לכל הטקסטים בשיחות וברשימה */
+.bb{font-size:calc(16.5px*var(--tz,1))}.who{font-size:calc(13.5px*var(--tz,1))}.mt{font-size:calc(11.5px*var(--tz,1))}
+.q{font-size:calc(13.5px*var(--tz,1))}.q b{font-size:calc(13px*var(--tz,1))}
+.l1 b{font-size:calc(17px*var(--tz,1))}.l1 small{font-size:calc(12px*var(--tz,1))}.l2 span{font-size:calc(14.5px*var(--tz,1))}
+.tzr{display:flex;gap:6px;padding:4px 16px 14px}.tzr button{flex:1;border:1.5px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx);padding:8px 0;font-family:Heebo,sans-serif;font-weight:700}
+.tzr button.tzon{border-color:var(--or);color:var(--or);background:var(--orl)}
+
 mark.cur{background:#fb923c}
 .ipage{position:fixed;inset:0;z-index:12;background:var(--bg);display:flex;flex-direction:column}
 .ipage .ibg{flex:none;background:var(--pat) 0 0/200px 180px repeat,var(--bg);padding:14px 10px;border-bottom:1px solid var(--bd);max-height:40vh;overflow:auto}
@@ -285,6 +297,7 @@ mark.cur{background:#fb923c}
   <button class="bk" id="lBack" onclick="goHome()" aria-label="חזרה">→</button>
   <div class="av img"></div>
   <div class="nm"><b>הודעות</b><small id="lSub"></small></div>
+  <button class="hb nwb" id="nwHb" onclick="openNew()" aria-label="שיחה חדשה" hidden>＋ שיחה חדשה</button>
   <button class="hb" onclick="openSettings()" aria-label="הגדרות">⚙️</button>
   <button class="hb" onclick="listMenu(event)" aria-label="עוד">⋮</button>
 </header>
@@ -474,7 +487,7 @@ async function sync(full){
     if(rd)LASTRD[CUR]=lastOther;
     Object.assign(SEEN,r.seen||{});
     if(r.same){if(VIEW==='chat'){sub();render(true)}return}
-    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
+    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.myPhoto!=null)MYPV=r.myPhoto;if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];if(r.mute){MUTE=new Set(r.mute);lp('msg_mute',JSON.stringify(r.mute));appMuteSync()}
     let changed=false,newIn=0;
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
@@ -484,7 +497,7 @@ async function sync(full){
     if(VIEW==='list')drawList();
     if(VIEW==='chat'){if(!chatOf(CUR)){toast('השיחה הזו כבר לא זמינה');showList();return}
       head();render(!changed);sub();
-      if(newIn){{sndRecv();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}}
+      if(newIn&&!MUTE.has(CUR)){{sndRecv();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}}
     if(VIEW==='new')drawNew();
   }finally{BUSY=false}
   if(full&&VIEW==='chat'&&CUR)setTimeout(()=>sync(),50); // מיד סימון "נקרא"
@@ -509,11 +522,11 @@ function drawList(){
     const tk=me?tickFor(c,c.last.t):'';
     return `<button class="row" onclick="openChat('${esc(c.id)}')">${gAv(c)}<div class="tx">
     <div class="l1"><b>${esc(c.name)}${on?'<i class="on"></i>':''}</b><small class="${c.unread?'nw':''}">${c.last?(dayName(c.last.t)==='היום'?T(c.last.t):dayName(c.last.t)):''}</small></div>
-    <div class="l2">${tk}<span>${c.last?esc(who+(c.last.x||KL[c.last.k]||'')):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.at?'<i class="atb">@</i>':''}${c.unread?`<i class="cnt">${c.unread}</i>`:''}</div></div></button>`}).join('')
+    <div class="l2">${tk}<span>${c.last?esc(who+(c.last.x||KL[c.last.k]||'')):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.at?'<i class="atb">@</i>':''}${MUTE.has(c.id)?'<i class="mut">🔕</i>':''}${c.unread?`<i class="cnt${MUTE.has(c.id)?' mu':''}">${c.unread}</i>`:''}</div></div></button>`}).join('')
     :`<div class="empty">${IS_A?'עוד אין שיחות.<br>לוחצים על ＋ כדי להתחיל התכתבות חדשה.':'עוד אין הודעות.'}</div>`;
   $('cList').innerHTML=h;gpHydrate($('cList'));
 }
-function showList(){VIEW='list';CUR=null;mnHide();SEL.clear();$('rpBar').hidden=true;REPLY=null;only('lHd','cList',...(IS_A?['fab']:[]));$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
+function showList(){VIEW='list';CUR=null;mnHide();SEL.clear();$('rpBar').hidden=true;REPLY=null;only('lHd','cList',...(IS_A?['fab']:[]));$('nwHb').hidden=!(IS_A&&innerWidth>=760);$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
 function listMenu(ev){menuOf(ev,[
   !standalone()?['📲 הוספה למסך הבית','install()']:null,
   IS_A?['➕ התכתבות חדשה','openNew()']:null,
@@ -535,8 +548,9 @@ function drawNew(){
   const C=[...CONTACTS].sort((a,b)=>(a.n||a.e).localeCompare(b.n||b.e,'he'));
   $('nList').innerHTML=`<button class="row act" onclick="openGroup()"><div class="av g">👥</div><div class="tx"><div class="l1"><b>קבוצה חדשה</b></div></div></button>
   <button class="row act" onclick="only('cAdd')"><div class="av">👤</div><div class="tx"><div class="l1"><b>איש קשר חדש</b></div></div></button>
-  <div class="sec">אנשי קשר</div>`+(C.length?C.map(c=>`<button class="row" onclick="openChat('p:${esc(c.e)}')"><div class="av">${ini(c.n||c.e)}</div><div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(c.e)}</span></div></div></button>`).join('')
+  <div class="sec">אנשי קשר</div>`+(C.length?C.map(c=>`<button class="row" onclick="openChat('p:${esc(c.e)}')">${uAv(c.e,c.n||c.e,c.p)}<div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(c.e)}</span></div></div></button>`).join('')
     :'<div class="empty">עוד אין אנשי קשר.<br>מוסיפים עם "איש קשר חדש".</div>');
+  gpHydrate($('nList'));
 }
 async function addContact(){
   const n=$('adN').value.trim(),e=$('adE').value.trim().toLowerCase();$('adErr').textContent='';
@@ -563,7 +577,7 @@ function drawGroup(){
   $('gForm').innerHTML=`<div class="gname"><label class="gpic" title="תמונת הקבוצה">${av}<i>📷</i><input type="file" accept="image/*" hidden onchange="gPic(this)"></label><input id="gN" maxlength="50" placeholder="שם הקבוצה" value="${esc(G.name)}" oninput="G.name=this.value"></div>
   ${(G.picUrl||(!G.rmPic&&G.ch&&G.ch.pv))?`<button class="lnk" style="margin:0 16px" onclick="G.pic=null;G.picUrl='';G.rmPic=true;drawGroup()">הסרת התמונה</button>`:''}
   <textarea class="gdesc" id="gD" maxlength="500" placeholder="תיאור הקבוצה (לא חובה)" oninput="G.desc=this.value">${esc(G.desc)}</textarea>
-  <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')"><div class="av">${ini(c.n||c.e)}</div><div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div><span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
+  <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')">${uAv(c.e,c.n||c.e,c.p)}<div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div><span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
     :'<div class="empty">קודם מוסיפים אנשי קשר.</div>');
 }
 async function gPic(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
@@ -752,7 +766,7 @@ function mnCheck(){
   const q=mm[2].toLowerCase(),L=ch.members.filter(x=>x.e!==myId()&&(x.n||'').toLowerCase().includes(q));
   if(!L.length){mnHide();return}
   MNQ={start:pos-mm[2].length-1,end:pos,L};MNSEL=0;
-  $('mnList').innerHTML=L.slice(0,30).map((x,i)=>`<button class="${i===0?'sel':''}" onmousedown="event.preventDefault()" onclick="mnPick(${i})"><div class="av">${ini(x.n)}</div>${esc(x.n)}${x.e==='a'?' · מנהל':''}</button>`).join('');
+  $('mnList').innerHTML=L.slice(0,30).map((x,i)=>`<button class="${i===0?'sel':''}" onmousedown="event.preventDefault()" onclick="mnPick(${i})">${uAv(x.e,x.n,x.p)}${esc(x.n)}${x.e==='a'?' · מנהל':''}</button>`).join('');gpHydrate($('mnList'));
   $('mnList').hidden=false;
 }
 function mnHide(){MNQ=null;const l=$('mnList');if(l)l.hidden=true}
@@ -884,14 +898,39 @@ function chatInfo(){
   const ch=chatOf(CUR);if(!ch||ch.type!=='g')return;
   const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
   d.innerHTML=`<div class="ginfo">${gAv(ch,'big')}<h3>${esc(ch.name)}</h3><div class="cnt2">קבוצה · ${ch.members.length} משתתפים</div>
-  ${ch.desc?`<div class="ds">${linkify(ch.desc)}</div>`:''}<h4 style="margin:12px 0 4px;font-size:14px;color:var(--or)">משתתפים</h4>${ch.members.map(m=>`<div>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</div>`).join('')}
+  ${ch.desc?`<div class="ds">${linkify(ch.desc)}</div>`:''}<h4 style="margin:12px 0 4px;font-size:14px;color:var(--or)">משתתפים</h4>${ch.members.map(m=>`<div class="mrow2">${uAv(m.e,m.n,m.p,'sm')}<span>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</span></div>`).join('')}
   ${IS_A?`<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove();openGroup(CUR)">עריכת הקבוצה</button>`:''}</div>`;
   document.body.append(d);gpHydrate(d);
 }
 function chatMenu(ev){
   const ch=chatOf(CUR);if(!ch)return;
-  menuOf(ev,ch.type==='g'?[['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
-    :[IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
+  const nt=['🔔 התראות לשיחה הזו','chatNotif()'];
+  menuOf(ev,ch.type==='g'?[nt,['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
+    :[nt,IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
+}
+/* התראות לכל שיחה: השתקה (בשרת, לכל המכשירים), ובאפליקציית האנדרואיד גם מסך מלא וצליל משלה */
+function chatNotif(){
+  const ch=chatOf(CUR);if(!ch)return;
+  let P={};try{P=NATIVE&&NATIVE.getChatPrefs?JSON.parse(NATIVE.getChatPrefs(ch.id)||'{}'):{}}catch(e){}
+  const fsDef=NATIVE&&NATIVE.fsPref?NATIVE.fsPref():true,fs=P.fs==null?fsDef:!!P.fs;
+  const d=document.createElement('div');d.className='ipage';d.id='ntPg';
+  d.innerHTML=`<header class="hd"><button class="bk" onclick="$('ntPg').remove()" aria-label="חזרה">→</button><div class="nm"><b>התראות</b><small>${esc(ch.name)}</small></div></header>
+   <div class="ilist"><div class="card">
+    ${swRow('🔕 השתקה','בלי צליל, בלי באנר ובלי פוש מהשיחה הזו',MUTE.has(ch.id),'chatMute(this.checked)')}
+    ${NATIVE&&NATIVE.setChatPrefs?swRow('📟 קפיצה במסך מלא','כבוי: רק באנר רגיל',fs,'chatPref("fs",this.checked)')+
+      `<div class="sr" onclick="NATIVE.pickSound(CUR)" style="cursor:pointer"><span class="l">🎵 צליל לשיחה הזו<small id="ntSnd">${esc(P.sndName||'ברירת המחדל')}</small></span></div>`+
+      (P.snd?`<div class="sr" onclick="chatPref('snd','');chatPref('sndName','');$('ntPg').remove();chatNotif()" style="cursor:pointer"><span class="l">↩️ חזרה לצליל ברירת המחדל</span></div>`:'')
+      :`<div class="sr"><span class="l">📟 מסך מלא וצליל לכל קבוצה<small>זמין באפליקציית האנדרואיד</small></span></div>`}
+   </div></div>`;
+  document.body.append(d);
+}
+function chatPref(k,v){try{const P=JSON.parse(NATIVE.getChatPrefs(CUR)||'{}');P[k]=v;NATIVE.setChatPrefs(CUR,JSON.stringify(P))}catch(e){}}
+window.onAkordimSound=(chat,name)=>{if(chat===CUR&&$('ntSnd'))$('ntSnd').textContent=name||'ברירת המחדל';toast('הצליל נשמר ✓')};
+async function chatMute(on){
+  const id=CUR;if(on)MUTE.add(id);else MUTE.delete(id);lp('msg_mute',JSON.stringify([...MUTE]));appMuteSync();
+  const r=await call({a:'mute',chat:id,on:on?1:0});
+  if(!r.ok){toast(r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט':er(r));return}
+  toast(on?'השיחה הושתקה 🔕':'ההשתקה בוטלה 🔔');
 }
 function menuOf(ev,items){
   ev.stopPropagation();document.querySelector('.menu')?.remove();
@@ -910,6 +949,8 @@ async function delContact(){
 
 /* ---------- הודעה נכנסת קופצת ---------- */
 /* באפליקציה פתוחה: באנר למעלה + רטט + צליל. כשהאפליקציה ברקע: התראה של הטלפון */
+let MUTE=new Set(JSON.parse(lg('msg_mute')||'[]'));
+function appMuteSync(){if(NATIVE&&NATIVE.setMuted)try{NATIVE.setMuted(JSON.stringify([...MUTE]))}catch(e){}}
 function checkNew(){
   const first=LASTT===null;if(first)LASTT=JSON.parse(lg('msg_lastt_'+myId())||'{}');
   const fresh=[];
@@ -918,7 +959,7 @@ function checkNew(){
   lp('msg_lastt_'+myId(),JSON.stringify(LASTT));
   for(const c of fresh){
     const here=VIEW==='chat'&&CUR===c.id&&document.visibilityState==='visible';
-    if(here)continue;
+    if(here||MUTE.has(c.id))continue;
     const who=c.type==='g'?c.name:c.name,txt=(c.type==='g'||c.last.f==='wa'?lastWho(c.last)+': ':'')+(c.last.x||KL[c.last.k]||'');
     const tagged=c.at&&c.last&&c.last.f!==myId();const t2=(tagged?'@ תייגו אותך · ':'')+txt;
     if(document.visibilityState==='visible'){if(PREF.banner)popIn(c,who,t2);else{if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}}
@@ -962,6 +1003,7 @@ navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{
 /* ---------- תמונת קבוצה ---------- */
 const GPURL={},GPLOAD={};
 function gAv(c,extra){
+  if(c&&c.type==='p')return uAv(c.peer||'a',c.name,c.ppv,extra);
   if(!c||c.type!=='g')return `<div class="av${extra?' '+extra:''}">${ini(c&&c.name)}</div>`;
   const k=c.pv?c.id+'_'+c.pv:'',u=k&&GPURL[k];
   return `<div class="av g${extra?' '+extra:''}${u?' ph':''}" ${k?`data-gp="${esc(c.id)}" data-pv="${esc(c.pv)}"`:''} ${u?`style="background-image:url(${u})"`:''}>👥</div>`;
@@ -969,7 +1011,36 @@ function gAv(c,extra){
 function gpHydrate(root){
   (root||document).querySelectorAll('[data-gp]:not(.ph)').forEach(el=>{const id=el.dataset.gp,pv=el.dataset.pv;
     gpGet(id,pv).then(u=>{if(u&&el.isConnected){el.classList.add('ph');el.style.backgroundImage=`url(${u})`}})});
+  (root||document).querySelectorAll('[data-up]:not(.ph)').forEach(el=>{const id=el.dataset.up,pv=el.dataset.pv;
+    upGet(id,pv).then(u=>{if(u&&el.isConnected){el.classList.add('ph');el.style.backgroundImage=`url(${u})`;el.textContent=''}})});
 }
+/* תמונת פרופיל של משתמש: אותו מנגנון כמו תמונת קבוצה, נשמרת במטמון לפי גרסה */
+function uAv(id,name,pv,extra){
+  const k=pv?id+'_'+pv:'',u=k&&GPURL['u_'+k];
+  return `<div class="av${extra?' '+extra:''}${u?' ph':''}" ${k?`data-up="${esc(id)}" data-pv="${esc(pv)}"`:''} ${u?`style="background-image:url(${u})"`:''}>${u?'':ini(name)}</div>`;
+}
+function upGet(id,pv){
+  const k='u_'+id+'_'+pv;if(GPURL[k])return Promise.resolve(GPURL[k]);if(GPLOAD[k])return GPLOAD[k];
+  return GPLOAD[k]=(async()=>{
+    let b=await cacheGet(k);
+    if(!b){const r=await call({a:'uphoto',e:id});if(!r.ok){delete GPLOAD[k];return null}
+      const bin=atob(r.data),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);b=new Blob([u8],{type:r.mime});cachePut(k,b)}
+    return GPURL[k]=URL.createObjectURL(b);
+  })();
+}
+async function myPhotoPick(inp){
+  const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  let b;try{b=await squareImg(f,384)}catch(e){toast('לא הצלחתי לפתוח את התמונה');return}
+  toast('מעלה את התמונה...');
+  const r=await call({a:'me_photo',mime:'image/jpeg',data:await b64(b)});
+  if(!r.ok){toast(r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט':er(r));return}
+  MYPV=r.pv;GPURL['u_'+myId()+'_'+r.pv]=URL.createObjectURL(b);cachePut('u_'+myId()+'_'+r.pv,b);toast('תמונת הפרופיל עודכנה ✓');drawSettings();
+}
+async function myPhotoDel(){
+  if(!confirm('להסיר את תמונת הפרופיל?'))return;
+  const r=await call({a:'me_photo',remove:1});if(r.ok){MYPV='';toast('התמונה הוסרה');drawSettings()}else toast(er(r));
+}
+let MYPV='';
 function gpGet(id,pv){
   const k=id+'_'+pv;if(GPURL[k])return Promise.resolve(GPURL[k]);if(GPLOAD[k])return GPLOAD[k];
   return GPLOAD[k]=(async()=>{
@@ -992,7 +1063,8 @@ const swRow=(lbl,sub,on,fn)=>`<label class="sr"><span class="l">${lbl}${sub?`<sm
 async function drawSettings(){
   const nm=MYNAME||'';
   $('sPg').innerHTML=`<div class="card"><h5>הפרופיל שלי</h5>
-    <div class="me-row"><div class="av">${ini(nm)}</div><input id="myNm" maxlength="40" value="${esc(nm)}" placeholder="השם שלך"><button class="sbtn" onclick="saveName()">שמירה</button></div>
+    <div class="me-row"><label style="position:relative;cursor:pointer">${uAv(myId(),nm,MYPV,'big2')}<span class="camb">📷</span><input type="file" accept="image/*" hidden onchange="myPhotoPick(this)"></label><input id="myNm" maxlength="40" value="${esc(nm)}" placeholder="השם שלך"><button class="sbtn" onclick="saveName()">שמירה</button></div>
+    ${MYPV?`<button class="lnk" style="margin:0 16px 6px" onclick="myPhotoDel()">הסרת התמונה</button>`:''}
     <div class="sr"><span class="l">${IS_A?'מנהל המערכת':'מייל'}<small dir="ltr" style="text-align:right">${IS_A?'נכנסת עם הסיסמה הראשית':esc(ME.email)}</small></span></div></div>
   <div class="card"><h5>התראות</h5>
     ${NATIVE?`<div class="sr" onclick="NATIVE.openNotificationSettings()" style="cursor:pointer"><span class="l">🔔 התראות באפליקציה<small>${appNotif()?'פעילות ✓ · לחיצה לשינוי צליל ורטט':'כבויות. לחיצה כדי להפעיל'}</small></span></div>
@@ -1002,6 +1074,7 @@ async function drawSettings(){
     ${swRow('📟 מסך מלא לכל הודעה','כבוי: רק באנר רגיל עם צליל',NATIVE.fsPref?NATIVE.fsPref():true,'NATIVE.setFsPref(this.checked)')}`
     :pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
     ${!NATIVE&&isAndroid?`<a class="sr" href="${APK_URL}" style="text-decoration:none;color:inherit"><span class="l">📥 אפליקציה לאנדרואיד<small>התקנת APK: התראות שקופצות במסך מלא כמו שיחה נכנסת</small></span></a>`:''}
+    </div><div class="card"><h5>גודל כתב</h5><div class="tzr">${TZ.map(z=>`<button class="${(+PREF.tz||1)===z[1]?'tzon':''}" style="font-size:${15*z[1]}px" onclick="setTz(${z[1]})">${z[0]}</button>`).join('')}</div></div><div class="card"><h5>בתוך האפליקציה</h5>
     ${swRow('💬 באנר בתוך האפליקציה','כשמגיעה הודעה בשיחה אחרת',PREF.banner,"setPref('banner',this.checked)")}
     ${swRow('🔊 צליל','',PREF.sound,"setPref('sound',this.checked)")}
     ${swRow('📳 רטט','',PREF.vib,"setPref('vib',this.checked)")}</div>
@@ -1009,6 +1082,7 @@ async function drawSettings(){
   <div class="card">${!standalone()?`<div class="sr" onclick="install()" style="cursor:pointer"><span class="l">📲 הוספה למסך הבית</span></div>`:''}
     ${IS_A&&FROM_HUB?`<div class="sr" onclick="goHome()" style="cursor:pointer"><span class="l">🏠 חזרה לאקורדים</span></div>`:''}
     <div class="sr red" onclick="if(confirm('לצאת מהמכשיר הזה?'))logout()"><span class="l">🔒 יציאה מהמכשיר הזה</span></div></div>`;
+  gpHydrate($('sPg'));
   if(IS_A)drawWa();
 }
 /* וואטסאפ: הסוכן במחשב רק קורא, ומעביר לכאן הודעות מהקבוצות שבוחרים */
@@ -1048,6 +1122,10 @@ async function waMode(id,sel){
   if(!r.ok){toast(er(r));return}
   const g=WAG.find(x=>x.id===id);if(g)g.mode=r.mode;toast(r.mode==='f'?'כל הודעה תועבר ✓':'יגיע סיכום יומי ✓');
 }
+const TZ=[['קטן',0.9],['רגיל',1],['גדול',1.15],['ענק',1.3]];
+function applyTz(){document.documentElement.style.setProperty('--tz',String(+PREF.tz||1))}
+function setTz(z){PREF.tz=z;lp('msg_pref',JSON.stringify(PREF));applyTz();drawSettings()}
+applyTz();
 function setPref(k,v){PREF[k]=v?1:0;lp('msg_pref',JSON.stringify(PREF));if(k==='sound'&&v)ding()}
 async function saveName(){
   const n=$('myNm').value.trim();if(!n){toast('חסר שם');return}

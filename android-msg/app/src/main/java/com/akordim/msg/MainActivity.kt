@@ -30,6 +30,7 @@ class MainActivity : Activity() {
     private lateinit var web: WebView
     private var fileCb: ValueCallback<Array<Uri>>? = null
     private var pendingPerm: PermissionRequest? = null
+    private var soundChat: String? = null
     var isVisibleNow = false
         private set
 
@@ -38,6 +39,7 @@ class MainActivity : Activity() {
         private const val REQ_FILE = 11
         private const val REQ_MIC = 12
         private const val REQ_NOTIF = 13
+        private const val REQ_SOUND = 14
         private val HOST = Uri.parse(App.SITE).host
     }
 
@@ -150,6 +152,19 @@ class MainActivity : Activity() {
 
     @Deprecated("Deprecated in Java")
     override fun onActivityResult(req: Int, res: Int, data: Intent?) {
+        if (req == REQ_SOUND) {
+            val chat = soundChat; soundChat = null
+            if (chat == null || res != RESULT_OK || data == null) return
+            @Suppress("DEPRECATION")
+            val uri: Uri? = data.getParcelableExtra(android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+            val p = App.prefs(this)
+            val o = try { JSONObject(p.getString("c_$chat", "{}") ?: "{}") } catch (_: Exception) { JSONObject() }
+            val name = if (uri == null) "שקט (בלי צליל)" else try { android.media.RingtoneManager.getRingtone(this, uri).getTitle(this) } catch (_: Exception) { "צליל" }
+            o.put("snd", uri?.toString() ?: "silent"); o.put("sndName", name); o.put("v", o.optInt("v", 0) + 1)
+            p.edit().putString("c_$chat", o.toString()).apply()
+            js("window.onAkordimSound&&onAkordimSound(" + JSONObject.quote(chat) + "," + JSONObject.quote(name) + ")")
+            return
+        }
         if (req == REQ_FILE) {
             val cb = fileCb; fileCb = null
             if (cb == null) return
@@ -193,6 +208,23 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun openNotificationSettings() = runOnUiThread { openNotif() }
+
+        // הגדרות לכל שיחה: מסך מלא (fs), צליל (snd + sndName)
+        @JavascriptInterface fun getChatPrefs(chat: String): String = App.prefs(this@MainActivity).getString("c_$chat", "{}") ?: "{}"
+        @JavascriptInterface fun setChatPrefs(chat: String, json: String) { App.prefs(this@MainActivity).edit().putString("c_$chat", json).apply() }
+        @JavascriptInterface fun setMuted(json: String) { App.prefs(this@MainActivity).edit().putString("muted", json).apply() }
+
+        @JavascriptInterface fun pickSound(chat: String) = runOnUiThread {
+            soundChat = chat
+            val cur = try { JSONObject(App.prefs(this@MainActivity).getString("c_$chat", "{}") ?: "{}").optString("snd", "") } catch (_: Exception) { "" }
+            val i = Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER)
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE, android.media.RingtoneManager.TYPE_NOTIFICATION or android.media.RingtoneManager.TYPE_RINGTONE or android.media.RingtoneManager.TYPE_ALARM)
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "צליל לשיחה")
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                .putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+            if (cur.isNotEmpty()) i.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(cur))
+            try { startActivityForResult(i, REQ_SOUND) } catch (_: Exception) {}
+        }
 
         @JavascriptInterface fun overlayAllowed(): Boolean = Settings.canDrawOverlays(this@MainActivity)
 
