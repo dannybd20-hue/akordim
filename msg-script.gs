@@ -2,8 +2,6 @@ const ADMIN_PASSWORD = 'כתוב-כאן-את-הסיסמה-הראשית';
 const ADMIN_NAME = 'דני בן דוד';
 const SITE = 'https://dannybd20-hue.github.io/akordim/msg.html';
 
-const SEEN_MS = 3 * 60000;
-const NOTIFY_GAP = 20 * 60000;
 const MAX_TEXT = 4000, MAX_TOKENS = 5;
 
 function setup() {
@@ -192,7 +190,6 @@ function send_(d, me) {
   ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, kind ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
-  notify_(ch, me, text || LABEL[kind], U);
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, kind ? Object.assign({ k: kind }, meta) : {}) });
 }
 
@@ -203,23 +200,6 @@ function file_(d, me) {
   if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
   const b = DriveApp.getFileById(m.fid).getBlob();
   return out_({ ok: true, mime: m.mime || b.getContentType(), data: Utilities.base64Encode(b.getBytes()) });
-}
-
-function notify_(ch, me, text, U) {
-  const c = C(), now = Date.now();
-  const nm = id => id === 'a' ? ADMIN_NAME : ((U.list.find(u => u.email === id) || {}).name || id);
-  parts_(ch).filter(p => p !== me).forEach(p => {
-    if (p !== 'a' && !(U.list.find(u => u.email === p) || {}).active) return;
-    if (now - seen_(p) < SEEN_MS || c.get('n_' + ch.id + '_' + p)) return;
-    c.put('n_' + ch.id + '_' + p, '1', NOTIFY_GAP / 1000);
-    const to = p === 'a' ? Session.getEffectiveUser().getEmail() : p;
-    const where = ch.type === 'g' ? 'בקבוצה ' + ch.name : 'מ' + nm(me);
-    try {
-      MailApp.sendEmail({ to, name: ch.type === 'g' ? ch.name : nm(me), subject: 'הודעה חדשה ' + where,
-        htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">' + (ch.type === 'g' ? '<b>' + esc_(nm(me)) + ':</b><br>' : '') +
-          esc_(text).replace(/\n/g, '<br>') + '<br><br><a href="' + SITE + '">לקריאה ולתשובה</a></div>' });
-    } catch (x) {}
-  });
 }
 
 function login_(d) {
