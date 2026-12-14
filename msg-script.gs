@@ -8,227 +8,299 @@ const MAX_TEXT = 4000, MAX_TOKENS = 5;
 
 function setup() {
   const P = PropertiesService.getScriptProperties();
+  let ss;
   if (!P.getProperty('sheet')) {
-    const ss = SpreadsheetApp.create('הודעות – אקורדים');
+    ss = SpreadsheetApp.create('הודעות – אקורדים');
     const u = ss.getSheets()[0];
     u.setName('users');
     u.appendRow(['email', 'name', 'added', 'tokens', 'seenU', 'readU', 'readA', 'active', 'notU', 'notA']);
-    ss.insertSheet('msgs').appendRow(['id', 'email', 'from', 'text', 't']);
+    ss.insertSheet('msgs').appendRow(['id', 'chat', 'from', 'text', 't']);
     P.setProperty('sheet', ss.getId());
-  }
+  } else ss = ss_();
+  if (!ss.getSheetByName('chats')) ss.insertSheet('chats').appendRow(['id', 'type', 'name', 'members', 'created', 'active', 'reads']);
   Logger.log('מוכן. נשארו היום ' + MailApp.getRemainingDailyQuota() + ' מיילים לשליחה.');
 }
 
 function out_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
-function doGet() { return out_({ ok: true, app: 'msg' }); }
+function doGet() { return out_({ ok: true, app: 'msg', v: 2 }); }
 const cut_ = (v, n) => String(v == null ? '' : v).slice(0, n);
 const mail_ = e => cut_(e, 120).trim().toLowerCase();
 const okMail_ = e => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
 function sha_(s) { return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, 'msg:' + s).map(b => ((b + 256) % 256).toString(16).padStart(2, '0')).join(''); }
 function ss_() { return SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('sheet')); }
 const C = () => CacheService.getScriptCache();
+const isTrue_ = v => v !== false && v !== 'FALSE' && v !== '';
 
-const UC = { email: 0, name: 1, added: 2, tokens: 3, seenU: 4, readU: 5, readA: 6, active: 7, notU: 8, notA: 9 };
-function users_() {
-  const sh = ss_().getSheetByName('users'), v = sh.getDataRange().getValues();
-  const list = [];
+function users_(ss) {
+  const sh = ss.getSheetByName('users'), v = sh.getDataRange().getValues(), list = [];
   for (let i = 1; i < v.length; i++) {
     const r = v[i];
-    list.push({ row: i + 1, email: String(r[0]).toLowerCase(), name: String(r[1] || ''), added: +r[2] || 0, tokens: String(r[3] || ''),
-      seenU: +r[4] || 0, readU: +r[5] || 0, readA: +r[6] || 0, active: r[7] !== false && r[7] !== 'FALSE', notU: +r[8] || 0, notA: +r[9] || 0 });
+    list.push({ row: i + 1, email: String(r[0]).toLowerCase(), name: String(r[1] || ''), added: +r[2] || 0, tokens: String(r[3] || ''), active: isTrue_(r[7]), pending: String(r[8]) === 'P' });
   }
   return { sh, list };
 }
-function user_(email) { const U = users_(); return { sh: U.sh, u: U.list.find(x => x.email === email) }; }
-function setU_(sh, u, key, val) { sh.getRange(u.row, UC[key] + 1).setValue(val); u[key] = val; }
-function bump_(email) { const t = String(Date.now()); C().put('v_' + email, t, 21600); C().put('v_all', t, 21600); }
-
-function msgs_(email, since) {
-  const v = ss_().getSheetByName('msgs').getDataRange().getValues(), r = [];
+function chats_(ss, U) {
+  let sh = ss.getSheetByName('chats');
+  if (!sh) { sh = ss.insertSheet('chats'); sh.appendRow(['id', 'type', 'name', 'members', 'created', 'active', 'reads']); }
+  const v = sh.getDataRange().getValues(), list = [];
   for (let i = 1; i < v.length; i++) {
-    if (email && String(v[i][1]).toLowerCase() !== email) continue;
-    const t = +v[i][4];
-    if (t > (since || 0)) r.push({ id: String(v[i][0]), e: String(v[i][1]).toLowerCase(), f: String(v[i][2]), x: String(v[i][3]), t });
+    const r = v[i]; let reads = {};
+    try { reads = JSON.parse(r[6] || '{}'); } catch (x) {}
+    list.push({ row: i + 1, id: String(r[0]), type: String(r[1]), name: String(r[2] || ''), members: String(r[3] || '').split(',').filter(Boolean), created: +r[4] || 0, active: isTrue_(r[5]), reads });
+  }
+  if (U) U.list.forEach(u => {
+    if (!list.some(c => c.id === 'p:' + u.email)) {
+      sh.appendRow(['p:' + u.email, 'p', '', u.email, u.added || Date.now(), true, '{}']);
+      list.push({ row: sh.getLastRow(), id: 'p:' + u.email, type: 'p', name: '', members: [u.email], created: u.added, active: true, reads: {} });
+    }
+  });
+  return { sh, list };
+}
+function msgs_(ss) {
+  const v = ss.getSheetByName('msgs').getDataRange().getValues(), r = [];
+  for (let i = 1; i < v.length; i++) {
+    let chat = String(v[i][1]).toLowerCase(), f = String(v[i][2]);
+    if (chat.indexOf(':') < 0) { if (f === 'u') f = chat; chat = 'p:' + chat; }
+    r.push({ id: String(v[i][0]), c: chat, f, x: String(v[i][3]), t: +v[i][4] });
   }
   return r;
 }
-function add_(email, from, text) {
-  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
-  ss_().getSheetByName('msgs').appendRow([id, email, from, "'" + text, t]);
-  bump_(email);
-  return { id, e: email, f: from, x: text, t };
+const parts_ = ch => ch.members.concat(['a']);
+function canSee_(ch, me, U) {
+  if (!ch.active) return false;
+  if (me === 'a') return ch.type === 'g' || U.list.some(u => u.active && 'p:' + u.email === ch.id);
+  return ch.members.indexOf(me) >= 0;
 }
+function bumpIds_(ids) { const t = String(Date.now()), c = C(); ids.forEach(id => c.put('v_' + id, t, 21600)); }
+function seen_(id) { return +(C().get('su_' + id) || 0); }
 
 function doPost(e) {
   let d;
   try { d = JSON.parse(e.postData.contents); } catch (x) { return out_({ ok: false }); }
-  try {
-    if (String(d.a || '').indexOf('a_') === 0) return admin_(d);
-    return volunteer_(d);
-  } catch (x) { return out_({ ok: false, error: 'server', msg: String(x) }); }
+  try { return route_(d); } catch (x) { return out_({ ok: false, error: 'server', msg: String(x) }); }
 }
 
-function volunteer_(d) {
-  const email = mail_(d.email);
-  if (!okMail_(email)) return out_({ ok: false, error: 'email' });
+function route_(d) {
   const c = C();
+  if (d.a === 'u_code' || d.a === 'u_verify') return login_(d);
+  let me;
+  if (d.admin != null) {
+    const fails = +(c.get('fails') || 0);
+    if (fails >= 5) return out_({ ok: false, error: 'locked' });
+    if (ADMIN_PASSWORD.indexOf('כתוב-כאן') === 0 || d.admin !== ADMIN_PASSWORD) { c.put('fails', String(fails + 1), 900); return out_({ ok: false, error: 'password' }); }
+    me = 'a';
+  } else {
+    me = mail_(d.email);
+    if (!okMail_(me) || !d.token) return out_({ ok: false, error: 'auth' });
+    const th = sha_(cut_(d.token, 100));
+    if (c.get('tk_' + th) !== me) {
+      const u = users_(ss_()).list.find(x => x.email === me);
+      if (!u || u.tokens.split(',').indexOf(th) < 0) return out_({ ok: false, error: 'auth' });
+      if (u.pending) return out_({ ok: false, error: 'pending', name: u.name });
+      if (!u.active) return out_({ ok: false, error: 'auth' });
+      c.put('tk_' + th, me, 900);
+    }
+    if (d.a === 'logout') {
+      c.remove('tk_' + th);
+      const { sh, list } = users_(ss_()), u = list.find(x => x.email === me);
+      if (u) sh.getRange(u.row, 4).setValue(u.tokens.split(',').filter(x => x && x !== th).join(','));
+      return out_({ ok: true });
+    }
+  }
+  c.put('su_' + me, String(Date.now()), 21600);
 
+  if (d.a === 'sync') {
+    const v = +(c.get('v_' + me) || 0);
+    if (d.since && v && v <= +d.since && !d.rd) return out_({ ok: true, same: true, now: Date.now(), seen: seenMap_(d.peek) });
+    return sync_(d, me);
+  }
+  if (d.a === 'send') return send_(d, me);
+  if (me !== 'a') return out_({ ok: false, error: 'admin' });
+  return admin_(d);
+}
+function seenMap_(ids) { const o = {}; (ids || []).slice(0, 50).forEach(id => o[id] = seen_(id === 'a' ? 'a' : mail_(id))); return o; }
+
+function sync_(d, me) {
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), M = msgs_(ss), now = Date.now();
+  const name = id => id === 'a' ? ADMIN_NAME : ((U.list.find(u => u.email === id) || {}).name || id);
+  if (d.rd) {
+    const ch = Ch.list.find(x => x.id === d.rd);
+    if (ch && canSee_(ch, me, U) && M.some(m => m.c === ch.id && m.f !== me && m.t > (ch.reads[me] || 0))) {
+      ch.reads[me] = now; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads)); bumpIds_(parts_(ch));
+    }
+  }
+  const by = {};
+  M.forEach(m => (by[m.c] = by[m.c] || []).push(m));
+  const chats = Ch.list.filter(ch => canSee_(ch, me, U)).map(ch => {
+    const ms = by[ch.id] || [], last = ms[ms.length - 1], others = parts_(ch).filter(p => p !== me);
+    const o = { id: ch.id, type: ch.type, created: ch.created,
+      name: ch.type === 'g' ? ch.name : (me === 'a' ? name(ch.members[0]) : ADMIN_NAME),
+      members: parts_(ch).map(p => ({ e: p, n: name(p) })),
+      unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
+      readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
+      last: last ? { x: last.x.slice(0, 80), t: last.t, f: last.f, n: name(last.f) } : null };
+    if (ch.type === 'p') o.peer = others[0];
+    return o;
+  });
+  const r = { ok: true, now, me, myName: name(me), chats };
+  if (d.chat) {
+    const ch = Ch.list.find(x => x.id === d.chat);
+    if (ch && canSee_(ch, me, U)) r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since);
+  }
+  if (me === 'a') {
+    r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email) }));
+    r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
+  }
+  r.seen = seenMap_(d.peek);
+  return out_(r);
+}
+
+function send_(d, me) {
+  const text = cut_(d.text, MAX_TEXT).trim();
+  if (!text) return out_({ ok: false, error: 'empty' });
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === d.chat);
+  if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
+  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
+  ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t]);
+  ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
+  bumpIds_(parts_(ch));
+  notify_(ch, me, text, U);
+  return out_({ ok: true, msg: { id, c: ch.id, f: me, x: text, t } });
+}
+
+function notify_(ch, me, text, U) {
+  const c = C(), now = Date.now();
+  const nm = id => id === 'a' ? ADMIN_NAME : ((U.list.find(u => u.email === id) || {}).name || id);
+  parts_(ch).filter(p => p !== me).forEach(p => {
+    if (p !== 'a' && !(U.list.find(u => u.email === p) || {}).active) return;
+    if (now - seen_(p) < SEEN_MS || c.get('n_' + ch.id + '_' + p)) return;
+    c.put('n_' + ch.id + '_' + p, '1', NOTIFY_GAP / 1000);
+    const to = p === 'a' ? Session.getEffectiveUser().getEmail() : p;
+    const where = ch.type === 'g' ? 'בקבוצה ' + ch.name : 'מ' + nm(me);
+    try {
+      MailApp.sendEmail({ to, name: ch.type === 'g' ? ch.name : nm(me), subject: 'הודעה חדשה ' + where,
+        htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">' + (ch.type === 'g' ? '<b>' + esc_(nm(me)) + ':</b><br>' : '') +
+          esc_(text).replace(/\n/g, '<br>') + '<br><br><a href="' + SITE + '">לקריאה ולתשובה</a></div>' });
+    } catch (x) {}
+  });
+}
+
+function login_(d) {
+  const email = mail_(d.email), c = C();
+  if (!okMail_(email)) return out_({ ok: false, error: 'email' });
   if (d.a === 'u_code') {
-    const { u } = user_(email);
-    if (!u || !u.active) return out_({ ok: false, error: 'not_allowed' });
+    const u = users_(ss_()).list.find(x => x.email === email);
+    if (u && !u.active && !u.pending) return out_({ ok: false, error: 'not_allowed' });
+    const name = cut_(d.name, 40).trim();
+    if (!u && !name) return out_({ ok: false, error: 'need_name' });
     if (c.get('cd_' + email)) return out_({ ok: false, error: 'wait' });
     const code = String(Math.floor(100000 + Math.random() * 900000));
     c.put('code_' + email, sha_(code), 600); c.put('try_' + email, '0', 600); c.put('cd_' + email, '1', 60);
-    MailApp.sendEmail({ to: email, name: ADMIN_NAME,
-      subject: 'קוד כניסה להודעות: ' + code,
-      htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">שלום ' + esc_(u.name) + ',<br><br>קוד הכניסה שלך להודעות עם ' + ADMIN_NAME + ':<br>' +
+    if (!u) c.put('nm_' + email, name, 900);
+    MailApp.sendEmail({ to: email, name: ADMIN_NAME, subject: 'קוד כניסה להודעות: ' + code,
+      htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">שלום ' + esc_(u ? u.name : name) + ',<br><br>קוד הכניסה שלך להודעות:<br>' +
         '<b style="font-size:30px;letter-spacing:6px">' + code + '</b><br><br>הקוד תקף ל-10 דקות. אם לא ביקשת אותו, אפשר להתעלם מהמייל.</div>' });
-    return out_({ ok: true });
+    return out_({ ok: true, known: !!u });
   }
-
-  if (d.a === 'u_verify') {
-    const h = c.get('code_' + email), n = +(c.get('try_' + email) || 0);
-    if (!h) return out_({ ok: false, error: 'expired' });
-    if (n >= 5) { c.remove('code_' + email); return out_({ ok: false, error: 'expired' }); }
-    if (sha_(cut_(d.code, 10).replace(/\D/g, '')) !== h) { c.put('try_' + email, String(n + 1), 600); return out_({ ok: false, error: 'code' }); }
-    c.remove('code_' + email);
-    const lock = LockService.getScriptLock(); lock.waitLock(10000);
-    try {
-      const { sh, u } = user_(email);
-      if (!u || !u.active) return out_({ ok: false, error: 'not_allowed' });
-      const tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-      const list = u.tokens ? u.tokens.split(',') : [];
-      list.push(sha_(tok)); while (list.length > MAX_TOKENS) list.shift();
-      setU_(sh, u, 'tokens', list.join(','));
-      return out_({ ok: true, token: tok, name: u.name, admin: ADMIN_NAME });
-    } finally { lock.releaseLock(); }
-  }
-
-  const th = sha_(cut_(d.token, 100));
-  if (d.a === 'u_sync') {
-    c.put('su_' + email, String(Date.now()), 21600);
-    const v = +(c.get('v_' + email) || 0);
-    if (c.get('tk_' + th) === email && d.since && v && v <= +d.since && !d.rd) return out_({ ok: true, same: true, now: Date.now() });
-  }
-  const { sh, u } = user_(email);
-  if (!u || !u.active || !d.token || u.tokens.split(',').indexOf(th) < 0) { c.remove('tk_' + th); return out_({ ok: false, error: 'auth' }); }
-  c.put('tk_' + th, email, 900);
-
-  if (d.a === 'u_sync') {
-    const now = Date.now(), since = +d.since || 0;
-    if (now - u.seenU > 60000) setU_(sh, u, 'seenU', now);
-    if (d.rd && msgs_(email, u.readU).some(m => m.f === 'a')) { setU_(sh, u, 'readU', now); bump_(email); }
-    return out_({ ok: true, now, name: u.name, admin: ADMIN_NAME, readA: u.readA, msgs: msgs_(email, since) });
-  }
-
-  if (d.a === 'u_send') {
-    const text = cut_(d.text, MAX_TEXT).trim();
-    if (!text) return out_({ ok: false, error: 'empty' });
-    const m = add_(email, 'u', text), now = Date.now();
-    setU_(sh, u, 'seenU', now); setU_(sh, u, 'readU', now);
-    const aSeen = +(C().get('aseen') || 0);
-    if (now - aSeen > SEEN_MS && now - u.notA > NOTIFY_GAP) {
-      setU_(sh, u, 'notA', now);
+  const h = c.get('code_' + email), n = +(c.get('try_' + email) || 0);
+  if (!h || n >= 5) { c.remove('code_' + email); return out_({ ok: false, error: 'expired' }); }
+  if (sha_(cut_(d.code, 10).replace(/\D/g, '')) !== h) { c.put('try_' + email, String(n + 1), 600); return out_({ ok: false, error: 'code' }); }
+  c.remove('code_' + email);
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const { sh, list } = users_(ss_());
+    let u = list.find(x => x.email === email);
+    const tok = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+    if (!u) {
+      // נרשם לבד: נוצרת בקשה שמחכה לאישור של דני
+      const name = c.get('nm_' + email) || email.split('@')[0];
+      sh.appendRow([email, name, Date.now(), sha_(tok), 0, 0, 0, false, 'P', 0]);
+      bumpIds_(['a']);
       try {
-        MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: 'הודעות אקורדים',
-          subject: 'הודעה חדשה מ' + (u.name || email),
-          htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px"><b>' + esc_(u.name || email) + '</b> כתב/ה:<br><br>' +
-            esc_(text).replace(/\n/g, '<br>') + '<br><br><a href="' + SITE + '">פתיחת ההודעות</a></div>' });
+        MailApp.sendEmail({ to: Session.getEffectiveUser().getEmail(), name: 'הודעות אקורדים', subject: 'בקשת הצטרפות: ' + name,
+          htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px"><b>' + esc_(name) + '</b> (' + esc_(email) + ') ביקש/ה להצטרף להודעות.<br><br><a href="' + SITE + '">לאישור או דחייה</a></div>' });
       } catch (x) {}
+      return out_({ ok: true, token: tok, name, pending: true });
     }
-    return out_({ ok: true, msg: m });
-  }
-
-  if (d.a === 'u_logout') {
-    c.remove('tk_' + th);
-    const list = u.tokens.split(',').filter(x => x && x !== th);
-    setU_(sh, u, 'tokens', list.join(','));
-    return out_({ ok: true });
-  }
-  return out_({ ok: false });
+    if (!u.active && !u.pending) return out_({ ok: false, error: 'not_allowed' });
+    const toks = u.tokens ? u.tokens.split(',') : [];
+    toks.push(sha_(tok)); while (toks.length > MAX_TOKENS) toks.shift();
+    sh.getRange(u.row, 4).setValue(toks.join(','));
+    return out_({ ok: true, token: tok, name: u.name, pending: u.pending });
+  } finally { lock.releaseLock(); }
 }
 
-function fails_() { return Number(C().get('fails') || 0); }
 function admin_(d) {
-  if (fails_() >= 5) return out_({ ok: false, error: 'locked' });
-  if (ADMIN_PASSWORD.indexOf('כתוב-כאן') === 0 || d.admin !== ADMIN_PASSWORD) {
-    C().put('fails', String(fails_() + 1), 900);
-    return out_({ ok: false, error: 'password' });
-  }
-  const now = Date.now();
-  C().put('aseen', String(now), 21600);
-
-  if (d.a === 'a_list') {
-    const v = +(C().get('v_all') || 0);
-    if (d.since && v && v <= +d.since) return out_({ ok: true, same: true, now });
-    const { list } = users_(), all = msgs_('', 0), by = {};
-    all.forEach(m => { (by[m.e] = by[m.e] || []).push(m); });
-    return out_({ ok: true, now, users: list.filter(u => u.active).map(u => {
-      const ms = by[u.email] || [], last = ms[ms.length - 1];
-      return { email: u.email, name: u.name, seenU: Math.max(u.seenU, +(C().get('su_' + u.email) || 0)), unread: ms.filter(m => m.f === 'u' && m.t > u.readA).length,
-        last: last ? { x: last.x.slice(0, 80), t: last.t, f: last.f } : null, added: u.added };
-    }) });
-  }
-
-  if (d.a === 'a_add') {
-    const email = mail_(d.email), name = cut_(d.name, 40).trim();
-    if (!okMail_(email)) return out_({ ok: false, error: 'email' });
-    const lock = LockService.getScriptLock(); lock.waitLock(10000);
-    try {
-      const { sh, u } = user_(email);
-      if (u) { setU_(sh, u, 'active', true); if (name) setU_(sh, u, 'name', name); }
-      else sh.appendRow([email, name, now, '', 0, 0, 0, true, 0, 0]);
-      bump_(email);
-    } finally { lock.releaseLock(); }
-    if (d.invite) {
-      try {
-        MailApp.sendEmail({ to: email, name: ADMIN_NAME, subject: ADMIN_NAME + ' הזמין אותך להתכתבות',
-          htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">שלום ' + esc_(name) + ',<br><br>' +
-            'פתחתי לך גישה להתכתבות איתי. נכנסים בקישור, מקלידים את המייל הזה ומקבלים קוד:<br><br>' +
-            '<a href="' + SITE + '" style="font-size:18px;font-weight:bold">כניסה להודעות</a><br><br>' + ADMIN_NAME + '</div>' });
-      } catch (x) { return out_({ ok: true, mailErr: String(x) }); }
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const ss = ss_(), U = users_(ss), now = Date.now();
+    if (d.a === 'c_add') {
+      const email = mail_(d.email), name = cut_(d.name, 40).trim();
+      if (!okMail_(email)) return out_({ ok: false, error: 'email' });
+      const u = U.list.find(x => x.email === email);
+      if (u) { U.sh.getRange(u.row, 8, 1, 2).setValues([[true, '']]); if (name) { U.sh.getRange(u.row, 2).setValue(name); u.name = name; } u.active = true; }
+      else { U.sh.appendRow([email, name, now, '', 0, 0, 0, true, 0, 0]); U.list.push({ email, name, added: now, tokens: '', active: true }); }
+      const Ch = chats_(ss, U), pc = Ch.list.find(x => x.id === 'p:' + email);
+      if (pc && !pc.active) Ch.sh.getRange(pc.row, 6).setValue(true);
+      bumpIds_(['a', email]);
+      if (d.invite) {
+        try {
+          MailApp.sendEmail({ to: email, name: ADMIN_NAME, subject: ADMIN_NAME + ' הזמין אותך להתכתבות',
+            htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">שלום ' + esc_(name) + ',<br><br>' +
+              'פתחתי לך גישה להתכתבות. נכנסים בקישור, מקלידים את המייל הזה ומקבלים קוד:<br><br>' +
+              '<a href="' + SITE + '" style="font-size:18px;font-weight:bold">כניסה להודעות</a><br><br>' + ADMIN_NAME + '</div>' });
+        } catch (x) { return out_({ ok: true, chat: 'p:' + email, mailErr: String(x) }); }
+      }
+      return out_({ ok: true, chat: 'p:' + email });
     }
-    return out_({ ok: true });
-  }
-
-  const email = mail_(d.email);
-  if (d.a === 'a_sync' && d.since && !d.rd) {
-    const v = +(C().get('v_' + email) || 0);
-    if (v && v <= +d.since) return out_({ ok: true, same: true, now, seenU: +(C().get('su_' + email) || 0) });
-  }
-  const { sh, u } = user_(email);
-  if (!u) return out_({ ok: false, error: 'nouser' });
-
-  if (d.a === 'a_del') {
-    setU_(sh, u, 'active', false); setU_(sh, u, 'tokens', ''); bump_(email);
-    return out_({ ok: true });
-  }
-
-  if (d.a === 'a_sync') {
-    const v = +(C().get('v_' + email) || 0);
-    const su = Math.max(u.seenU, +(C().get('su_' + email) || 0));
-    if (d.since && v && v <= +d.since && !d.rd) return out_({ ok: true, same: true, now, seenU: su });
-    if (d.rd && msgs_(email, u.readA).some(m => m.f === 'u')) { setU_(sh, u, 'readA', now); bump_(email); }
-    return out_({ ok: true, now, name: u.name, seenU: su, readU: u.readU, msgs: msgs_(email, +d.since || 0) });
-  }
-
-  if (d.a === 'a_send') {
-    const text = cut_(d.text, MAX_TEXT).trim();
-    if (!text) return out_({ ok: false, error: 'empty' });
-    const m = add_(email, 'a', text);
-    setU_(sh, u, 'readA', now);
-    const su = Math.max(u.seenU, +(C().get('su_' + email) || 0));
-    if (now - su > SEEN_MS && now - u.notU > NOTIFY_GAP) {
-      setU_(sh, u, 'notU', now);
-      try {
-        MailApp.sendEmail({ to: email, name: ADMIN_NAME, subject: 'הודעה חדשה מ' + ADMIN_NAME,
-          htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">' + esc_(text).replace(/\n/g, '<br>') +
-            '<br><br><a href="' + SITE + '">לקריאה ולתשובה</a></div>' });
-      } catch (x) {}
+    if (d.a === 'r_ok' || d.a === 'r_no') {
+      const email = mail_(d.email), u = U.list.find(x => x.email === email && x.pending);
+      if (!u) return out_({ ok: false, error: 'nouser' });
+      U.sh.getRange(u.row, 8, 1, 2).setValues([[d.a === 'r_ok', '']]);
+      if (d.a === 'r_no') U.sh.getRange(u.row, 4).setValue('');
+      bumpIds_(['a', email]);
+      if (d.a === 'r_ok') {
+        u.active = true; u.pending = false; chats_(ss, U);
+        try {
+          MailApp.sendEmail({ to: email, name: ADMIN_NAME, subject: 'אושרת להודעות',
+            htmlBody: '<div dir="rtl" style="font-family:Arial;font-size:16px">שלום ' + esc_(u.name) + ',<br><br>הבקשה שלך אושרה. אפשר להתחיל להתכתב:<br><br>' +
+              '<a href="' + SITE + '" style="font-size:18px;font-weight:bold">כניסה להודעות</a><br><br>' + ADMIN_NAME + '</div>' });
+        } catch (x) {}
+      }
+      return out_({ ok: true, chat: 'p:' + email });
     }
-    return out_({ ok: true, msg: m });
-  }
-  return out_({ ok: false });
+    if (d.a === 'c_del') {
+      const email = mail_(d.email), u = U.list.find(x => x.email === email);
+      if (!u) return out_({ ok: false, error: 'nouser' });
+      U.sh.getRange(u.row, 8).setValue(false); U.sh.getRange(u.row, 4).setValue('');
+      bumpIds_(['a', email]);
+      return out_({ ok: true });
+    }
+    const Ch = chats_(ss, U);
+    const clean = arr => (arr || []).map(mail_).filter((e, i, a) => okMail_(e) && a.indexOf(e) === i && U.list.some(u => u.email === e && u.active)).slice(0, 200);
+    if (d.a === 'g_new') {
+      const name = cut_(d.name, 50).trim(), mem = clean(d.members);
+      if (!name) return out_({ ok: false, error: 'noname' });
+      const id = 'g:' + now.toString(36) + Math.random().toString(36).slice(2, 5);
+      Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}']);
+      bumpIds_(['a'].concat(mem));
+      return out_({ ok: true, chat: id });
+    }
+    const ch = Ch.list.find(x => x.id === d.chat && x.type === 'g');
+    if (!ch) return out_({ ok: false, error: 'nochat' });
+    if (d.a === 'g_edit') {
+      const name = cut_(d.name, 50).trim() || ch.name, mem = clean(d.members);
+      Ch.sh.getRange(ch.row, 3, 1, 2).setValues([[name, mem.join(',')]]);
+      bumpIds_(['a'].concat(mem, ch.members));
+      return out_({ ok: true });
+    }
+    if (d.a === 'g_del') {
+      Ch.sh.getRange(ch.row, 6).setValue(false);
+      bumpIds_(['a'].concat(ch.members));
+      return out_({ ok: true });
+    }
+    return out_({ ok: false });
+  } finally { lock.releaseLock(); }
 }
 
 function esc_(s) { return String(s || '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }

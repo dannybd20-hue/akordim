@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content">
 <title>הודעות</title>
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffffff">
@@ -10,67 +10,77 @@
 <link rel="icon" href="icons/msg-192.png">
 <link rel="apple-touch-icon" href="icons/msg-apple-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="הודעות">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com">
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#f3ece3;--card:#fff;--tx:#111b21;--mut:#667781;--bd:#e9edef;--me:#ffe3cc;--or:#ef6418;--orl:#fff1e6;--tick:#53bdeb;--chip:#ffffffe6}
-@media (prefers-color-scheme:dark){:root{--bg:#0b141a;--card:#1f2c34;--tx:#e9edef;--mut:#8696a0;--bd:#222d34;--me:#6b3414;--orl:#3a2010;--chip:#1f2c34e6}}
+:root{--bg:#f3ece3;--card:#fff;--tx:#111b21;--mut:#667781;--bd:#e9edef;--me:#ffe3cc;--or:#ef6418;--orl:#fff1e6;--tick:#53bdeb;--chip:#ffffffe6;--pat:url(icons/uh-bg.png)}
+@media (prefers-color-scheme:dark){:root{--bg:#0b141a;--card:#1f2c34;--tx:#e9edef;--mut:#8696a0;--bd:#222d34;--me:#6b3414;--orl:#3a2010;--chip:#1f2c34e6;--pat:url(icons/uh-bg-dark.png)}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{height:100%}
-body{margin:0;background:var(--card);color:var(--tx);font-family:Heebo,system-ui,sans-serif;display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+html{height:100%}
+body{margin:0;background:var(--card);color:var(--tx);font-family:Heebo,system-ui,sans-serif;display:flex;flex-direction:column;height:100vh;height:100svh;overflow:hidden}
 button{font:inherit;color:inherit;cursor:pointer}
 [hidden]{display:none!important}
-/* כותרת */
-.hd{flex:none;display:flex;align-items:center;gap:12px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top));background:var(--card);border-bottom:1px solid var(--bd);min-height:62px}
+.hd{flex:none;display:flex;align-items:center;gap:12px;padding:10px 12px;background:var(--card);border-bottom:1px solid var(--bd);min-height:62px}
 .bk{border:0;background:none;font-size:26px;padding:4px 6px;line-height:1}
-.av{width:42px;height:42px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:17px;color:#fff;background:linear-gradient(135deg,#ff9a3c,#e2550f)}
+.av{width:44px;height:44px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:18px;color:#fff;background:linear-gradient(135deg,#ff9a3c,#e2550f)}
+.av.g{background:linear-gradient(135deg,#fdba74,#c2410c);font-size:21px}
 .av.img{background:url(icons/msg-192.png) center/cover}
 .hd .nm{flex:1;min-width:0}
 .hd .nm b{display:block;font-size:19px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.hd .nm small{display:block;font-size:12.5px;color:var(--mut)}
-.hb{border:0;background:none;font-size:22px;padding:6px;color:var(--mut)}
-/* רקע השיחה: בז' חם עם דוגמה עדינה */
-.chat{flex:1;overflow-y:auto;padding:10px 10px 6px;background-color:var(--bg);
-  background-image:radial-gradient(circle at 20px 20px,#0000000a 2px,transparent 2.5px),radial-gradient(circle at 60px 50px,#0000000a 1.5px,transparent 2px);background-size:80px 70px;overscroll-behavior:contain}
+.hd .nm small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hb{border:0;background:none;font-size:22px;padding:6px 8px;color:var(--mut)}
+/* גוף השיחה: בז' חם עם סמל איחוד הצלה עדין ברקע */
+.chat{flex:1;min-height:0;overflow-y:auto;padding:10px 10px 6px;background:var(--pat) 0 0/200px 180px repeat,var(--bg);overscroll-behavior:contain}
 .day{display:table;margin:12px auto;background:var(--chip);border-radius:10px;padding:5px 14px;font-size:13.5px;color:var(--mut);box-shadow:0 1px 1px #0000001a}
 .unr{display:table;margin:10px auto;background:var(--chip);border-radius:99px;padding:6px 18px;font-size:14px;box-shadow:0 1px 1px #0000001a}
+.sys{display:table;margin:10px auto;background:#fff7d6;color:#54656f;border-radius:10px;padding:6px 14px;font-size:13px;text-align:center;max-width:85%}
 .m{display:flex;margin:2px 0}
-.m.u{justify-content:flex-start}  /* נכנסת: בצד ימין */
-.m.me{justify-content:flex-end}   /* שלי: בצד שמאל, כמו בוואטסאפ בעברית */
-.bb{max-width:82%;padding:7px 10px 6px;border-radius:14px;background:var(--card);box-shadow:0 1px 1px #0000001f;font-size:16.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;position:relative}
+.m.u{justify-content:flex-start}
+.m.me{justify-content:flex-end}
+.bb{max-width:82%;padding:6px 10px 6px;border-radius:14px;background:var(--card);box-shadow:0 1px 1px #0000001f;font-size:16.5px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere}
 .m.u .bb{border-top-right-radius:4px}
 .m.me .bb{background:var(--me);border-top-left-radius:4px}
 .m.cont .bb{border-radius:14px}
 .m.first{margin-top:8px}
 .bb a{color:#0b7bd1}
+.who{display:block;font-size:13.5px;font-weight:700;margin-bottom:1px}
 .mt{float:left;margin:8px 10px -4px 0;font-size:11.5px;color:var(--mut);display:inline-flex;align-items:center;gap:3px;direction:ltr;white-space:nowrap}
-.tk{width:17px;height:11px;flex:none}
-.tk.rd{color:var(--tick)}.tk.sn{color:var(--mut)}
+.tk{width:17px;height:11px;flex:none}.tk.rd{color:var(--tick)}.tk.sn{color:var(--mut)}
 .pend{opacity:.7}
 .empty{text-align:center;color:var(--mut);margin:40px 20px;font-size:15px;line-height:1.7}
-/* שורת הכתיבה */
-.bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 10px;padding-bottom:max(8px,env(safe-area-inset-bottom));background:var(--bg)}
+.bar{flex:none;display:flex;align-items:flex-end;gap:8px;padding:8px 10px 10px;background:var(--bg)}
 .inp{flex:1;display:flex;align-items:flex-end;background:var(--card);border-radius:26px;padding:4px 16px;box-shadow:0 1px 2px #0000001a;min-height:50px}
 .inp textarea{flex:1;border:0;outline:0;background:none;color:var(--tx);font:16.5px/1.4 Heebo,sans-serif;resize:none;max-height:140px;padding:10px 0;height:44px}
 .snd{width:50px;height:50px;border-radius:50%;border:0;background:var(--or);color:#fff;flex:none;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px #ef641855}
 .snd svg{width:24px;height:24px;transform:scaleX(-1)}
-.snd:disabled{opacity:.5}
-/* רשימת השיחות (דני) */
-.lst{flex:1;overflow-y:auto;background:var(--card)}
-.row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:12px 14px;text-align:start}
+/* רשימות */
+.lst{flex:1;min-height:0;overflow-y:auto;background:var(--card);padding-bottom:90px}
+.row{display:flex;align-items:center;gap:12px;width:100%;border:0;background:none;padding:11px 14px;text-align:start}
 .row:active{background:var(--orl)}
-.row .tx{flex:1;min-width:0;border-bottom:1px solid var(--bd);padding-bottom:12px;margin-bottom:-12px}
+.row .tx{flex:1;min-width:0;border-bottom:1px solid var(--bd);padding-bottom:11px;margin-bottom:-11px}
 .row .l1{display:flex;align-items:baseline;gap:8px}
 .row .l1 b{flex:1;font-size:17px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .l1 small{font-size:12px;color:var(--mut);flex:none}
 .row .l1 small.nw{color:var(--or);font-weight:700}
-.row .l2{display:flex;align-items:center;gap:8px;margin-top:3px}
+.row .l2{display:flex;align-items:center;gap:6px;margin-top:3px}
 .row .l2 span{flex:1;font-size:14.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.cnt{background:var(--or);color:#fff;border-radius:99px;min-width:22px;height:22px;padding:0 7px;font-size:12.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex:none}
+.row.act b{color:var(--or)}
+.cnt{background:var(--or);color:#fff;border-radius:99px;min-width:22px;height:22px;padding:0 7px;font-size:12.5px;font-weight:800;font-style:normal;display:flex;align-items:center;justify-content:center;flex:none}
 .on{width:10px;height:10px;border-radius:50%;background:#22c55e;display:inline-block;margin-inline-start:6px}
-.fab{position:fixed;left:18px;bottom:max(22px,env(safe-area-inset-bottom));width:58px;height:58px;border-radius:18px;border:0;background:var(--or);color:#fff;font-size:30px;box-shadow:0 6px 16px #ef641866}
-/* מסכי כניסה וטפסים */
-.pg{flex:1;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:30px 18px}
+.rq{width:40px;height:40px;border-radius:50%;border:0;font-size:18px;font-weight:900;color:#fff;flex:none}.rq.ok{background:#16a34a}.rq.no{background:#94a3b8}
+.sec{padding:14px 16px 6px;font-size:14px;font-weight:700;color:var(--or)}
+.ck{width:24px;height:24px;border-radius:50%;border:2px solid var(--mut);flex:none;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px;font-weight:900}
+.row.sel .ck{background:var(--or);border-color:var(--or)}
+.fab{position:fixed;left:18px;bottom:22px;width:58px;height:58px;border-radius:18px;border:0;background:var(--or);color:#fff;font-size:30px;box-shadow:0 6px 16px #ef641866;z-index:3}
+.fab.ok{font-size:26px}
+.gname{display:flex;gap:10px;align-items:center;padding:14px 16px;border-bottom:1px solid var(--bd)}
+.gname input{flex:1;border:0;border-bottom:2px solid var(--or);background:none;color:var(--tx);font:18px Heebo,sans-serif;padding:8px 2px;outline:0}
+.inst{margin:10px 14px;border:0;border-radius:14px;background:var(--orl);color:var(--or);font-weight:800;padding:12px;width:calc(100% - 28px);font-size:15.5px}
+/* כניסה וטפסים */
+.pg{flex:1;min-height:0;overflow-y:auto;background:var(--bg);display:flex;flex-direction:column;align-items:center;padding:30px 18px}
 .box{width:100%;max-width:380px;background:var(--card);border-radius:22px;padding:26px 20px;box-shadow:0 8px 26px #0000001a;text-align:center}
 .box img{width:84px;height:84px;border-radius:22px;margin-bottom:12px}
 .box h1{margin:0 0 6px;font-size:23px;font-weight:800}
@@ -82,25 +92,30 @@ button{font:inherit;color:inherit;cursor:pointer}
 .btn:disabled{opacity:.6}
 .lnk{border:0;background:none;color:var(--or);font-weight:700;font-size:14.5px;margin-top:12px;padding:6px}
 .err{color:#dc2626;font-size:14px;font-weight:700;min-height:20px;margin:4px 0}
-.chk{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:2px 0 10px;color:var(--tx);justify-content:flex-start}
+.chk{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:2px 0 10px;color:var(--tx)}
 .chk input{width:19px;height:19px;accent-color:var(--or)}
-.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#111b21;color:#fff;padding:10px 18px;border-radius:12px;font-size:14.5px;z-index:9;max-width:90%;text-align:center}
-.menu{position:fixed;top:60px;left:10px;background:var(--card);border-radius:12px;box-shadow:0 6px 24px #0003;z-index:8;overflow:hidden;min-width:190px}
+.toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:#111b21;color:#fff;padding:10px 18px;border-radius:12px;font-size:14.5px;z-index:11;max-width:90%;text-align:center}
+.menu{position:fixed;top:60px;left:10px;background:var(--card);border-radius:12px;box-shadow:0 6px 24px #0003;z-index:8;overflow:hidden;min-width:200px}
 .menu button{display:block;width:100%;border:0;background:none;text-align:start;padding:13px 16px;font-size:15.5px}
 .menu button:active{background:var(--orl)}
+.sheet{position:fixed;inset:0;background:#0006;z-index:10;display:flex;align-items:flex-end;justify-content:center}
+.sheet>div{background:var(--card);border-radius:22px 22px 0 0;padding:22px 20px 26px;width:100%;max-width:480px;font-size:16px;line-height:1.8}
+.sheet h3{margin:0 0 8px;font-size:19px}
 </style>
 </head>
 <body>
 
-<!-- ===== מתנדב: כניסה עם מייל ===== -->
+<!-- כניסת מתנדב -->
 <section class="pg" id="vLogin" hidden>
   <div class="box">
     <img src="icons/msg-192.png" alt="">
     <h1>הודעות</h1>
-    <p>הקלד/י את כתובת המייל שלך.<br>נשלח אליה קוד כניסה.</p>
+    <p>נרשמים עם שם ומייל (כל מייל).<br>נשלח אליו קוד, ואחרי אישור של דני אפשר להתכתב.</p>
+    <input class="fld" id="nmIn" placeholder="שם מלא" maxlength="40" autocomplete="name">
     <input class="fld" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" onkeydown="if(event.key==='Enter')askCode()">
     <div class="err" id="emErr"></div>
     <button class="btn" id="emBtn" onclick="askCode()">שליחת קוד</button>
+    <button class="lnk" onclick="only('aLogin')">כניסת מנהל</button>
   </div>
 </section>
 <section class="pg" id="vCode" hidden>
@@ -114,195 +129,372 @@ button{font:inherit;color:inherit;cursor:pointer}
     <button class="lnk" onclick="only('vLogin')">החלפת מייל / שליחה מחדש</button>
   </div>
 </section>
-
-<!-- ===== דני: רשימת השיחות ===== -->
-<header class="hd" id="lHd" hidden>
-  <button class="bk" onclick="goHome()" aria-label="חזרה">→</button>
-  <div class="av img"></div>
-  <div class="nm"><b>הודעות</b><small id="lSub">מתנדבים</small></div>
-</header>
-<section class="lst" id="aList" hidden></section>
-<button class="fab" id="fab" hidden onclick="only('aAdd')" aria-label="הוספת מתנדב">＋</button>
-<section class="pg" id="aAdd" hidden>
+<section class="pg" id="vWait" hidden>
   <div class="box">
-    <h1>מתנדב חדש</h1>
-    <p>רק מי שברשימה יכול להיכנס. הוא נכנס עם המייל הזה ומקבל אליו קוד.</p>
+    <img src="icons/msg-192.png" alt="">
+    <h1>הבקשה נשלחה ⏳</h1>
+    <p>דני קיבל בקשה לאשר אותך.<br>ברגע שיאשר, המסך הזה יתחלף לבד, וגם יגיע אליך מייל.</p>
+    <button class="lnk" onclick="logout()">ביטול / מייל אחר</button>
+  </div>
+</section>
+<!-- כניסת מנהל (לאפליקציה שהורדה למסך): הסיסמה הראשית של אקורדים -->
+<section class="pg" id="aLogin" hidden>
+  <div class="box">
+    <img src="icons/msg-192.png" alt="">
+    <h1>כניסת מנהל</h1>
+    <p>הסיסמה הראשית של אקורדים. נשמרת במכשיר הזה בלבד.</p>
+    <input class="fld" id="apw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
+    <div class="err" id="apwErr"></div>
+    <button class="btn" id="apwBtn" onclick="adminLogin()">כניסה</button>
+    <button class="lnk" onclick="only('vLogin')">חזרה</button>
+  </div>
+</section>
+
+<!-- רשימת השיחות -->
+<header class="hd" id="lHd" hidden>
+  <button class="bk" id="lBack" onclick="goHome()" aria-label="חזרה">→</button>
+  <div class="av img"></div>
+  <div class="nm"><b>הודעות</b><small id="lSub"></small></div>
+  <button class="hb" onclick="listMenu(event)" aria-label="עוד">⋮</button>
+</header>
+<section class="lst" id="cList" hidden></section>
+<button class="fab" id="fab" hidden onclick="openNew()" aria-label="התכתבות חדשה">＋</button>
+
+<!-- התכתבות חדשה -->
+<header class="hd" id="nHd" hidden>
+  <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
+  <div class="nm"><b>התכתבות חדשה</b><small id="nSub"></small></div>
+</header>
+<section class="lst" id="nList" hidden></section>
+
+<!-- איש קשר חדש -->
+<section class="pg" id="cAdd" hidden>
+  <div class="box">
+    <h1>איש קשר חדש</h1>
+    <p>רק מי שברשימה יכול להיכנס. הוא נכנס עם המייל הזה (כל מייל, לא רק ג'ימייל) ומקבל אליו קוד.</p>
     <input class="fld" id="adN" placeholder="שם" maxlength="40">
     <input class="fld" id="adE" type="email" inputmode="email" dir="ltr" placeholder="name@example.com">
     <label class="chk"><input type="checkbox" id="adI" checked> לשלוח לו מייל עם קישור כניסה</label>
     <div class="err" id="adErr"></div>
-    <button class="btn" id="adBtn" onclick="addUser()">הוספה</button>
-    <button class="lnk" onclick="showList()">ביטול</button>
+    <button class="btn" id="adBtn" onclick="addContact()">הוספה</button>
+    <button class="lnk" onclick="openNew()">ביטול</button>
   </div>
 </section>
 
-<!-- ===== השיחה (משותף) ===== -->
+<!-- קבוצה חדשה / עריכת קבוצה -->
+<header class="hd" id="gHd" hidden>
+  <button class="bk" onclick="G.edit?openChat(G.edit):openNew()" aria-label="חזרה">→</button>
+  <div class="nm"><b id="gTitle">קבוצה חדשה</b><small id="gSub"></small></div>
+</header>
+<section class="lst" id="gForm" hidden></section>
+<button class="fab ok" id="gOk" hidden onclick="saveGroup()" aria-label="שמירה">✓</button>
+
+<!-- שיחה -->
 <header class="hd" id="cHd" hidden>
-  <button class="bk" id="cBack" onclick="back()" aria-label="חזרה">→</button>
+  <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
   <div class="av" id="cAv"></div>
-  <div class="nm"><b id="cName"></b><small id="cSub"></small></div>
-  <button class="hb" onclick="menu(event)" aria-label="עוד">⋮</button>
+  <div class="nm" onclick="chatInfo()"><b id="cName"></b><small id="cSub"></small></div>
+  <button class="hb" onclick="chatMenu(event)" aria-label="עוד">⋮</button>
 </header>
 <main class="chat" id="chat" hidden></main>
 <footer class="bar" id="bar" hidden>
   <div class="inp"><textarea id="tx" rows="1" placeholder="הודעה" oninput="grow()" onkeydown="key(event)"></textarea></div>
-  <button class="snd" id="snd" onclick="send()" aria-label="שליחה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.6 22 12 2.5 3.4l.01 6.7L16 12 2.51 13.9z"/></svg></button>
+  <button class="snd" onclick="send()" aria-label="שליחה"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M2.5 20.6 22 12 2.5 3.4l.01 6.7L16 12 2.51 13.9z"/></svg></button>
 </footer>
 
 <script>
-/* כתובת הסקריפט בגוגל (msg-script.gs). ריק = עוד לא חובר */
 const API='https://script.google.com/macros/s/AKfycbyZzDFyYQBDGxaTOxg_IX2HRpT6tWVMA1_JSSRahZVUMdIO2tAQNFg5dbGjzRRSOBx2/exec';
 const $=id=>document.getElementById(id);
 const lg=k=>{try{return localStorage.getItem(k)||''}catch(e){return''}};
 const lp=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
 const sg=k=>{try{return sessionStorage.getItem(k)||''}catch(e){return''}};
-/* דני: נכנס מדף הבית עם הסיסמה הראשית. כל אחד אחר הוא מתנדב */
-const ADMINPW=sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'';
-const IS_A=!!ADMINPW;
-const SCREENS=['vLogin','vCode','lHd','aList','fab','aAdd','cHd','chat','bar'];
-function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));if(ids.includes('vLogin'))setTimeout(()=>$('em').focus(),50);if(ids.includes('vCode'))setTimeout(()=>$('cd').focus(),50);if(ids.includes('aAdd'))setTimeout(()=>$('adN').focus(),50)}
+/* גובה המסך האמיתי (בלי כפתורי הניווט של הטלפון), כדי ששורת הכתיבה תמיד תיראה */
+function fit(){const h=window.visualViewport?visualViewport.height:innerHeight;document.body.style.height=h+'px'}
+fit();(window.visualViewport||window).addEventListener('resize',fit);
+/* מנהל: נכנס מדף הבית עם הסיסמה הראשית, או נכנס פעם אחת באפליקציה שהורדה למסך */
+let ADMINPW=(sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'')||lg('msg_admin');
+let IS_A=!!ADMINPW;
+const FROM_HUB=sg('gate_msg')==='1';
+let ME={email:lg('msg_email'),token:lg('msg_token')};
+const SCREENS=['vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
+function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));
+  const f={vLogin:ME&&ME.email?'em':'nmIn',vCode:'cd',aLogin:'apw',cAdd:'adN'};for(const k in f)if(ids.includes(k))setTimeout(()=>$(f[k]).focus(),60)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
 function goHome(){try{sessionStorage.removeItem('gate_msg')}catch(e){}location.href='./'}
-async function call(o){
-  if(!API)return{ok:false,error:'noapi'};
-  try{return await fetch(API,{method:'POST',body:JSON.stringify(o)}).then(r=>r.json())}catch(e){return{ok:false,error:'net'}}
+const auth=()=>IS_A?{admin:ADMINPW}:{email:ME.email,token:ME.token};
+async function call(o,noAuth){
+  try{return await fetch(API,{method:'POST',body:JSON.stringify(noAuth?o:Object.assign(o,auth()))}).then(r=>r.json())}catch(e){return{ok:false,error:'net'}}
 }
-const ERR={net:'אין חיבור. בודק שוב…',email:'כתובת מייל לא תקינה',not_allowed:'המייל הזה לא ברשימה. בקש/י מדני להוסיף אותך.',wait:'קוד כבר נשלח. אפשר לבקש שוב בעוד דקה.',
-  code:'הקוד לא נכון',expired:'הקוד פג תוקף. בקש/י קוד חדש.',password:'הסיסמה הראשית לא תואמת לסקריפט',locked:'יותר מדי ניסיונות. נסה שוב בעוד 15 דקות.',noapi:'המערכת עוד לא חוברה לגוגל',server:'שגיאה בשרת'};
+const ERR={need_name:'בהרשמה ראשונה צריך לכתוב שם',net:'אין חיבור. בודק שוב…',email:'כתובת מייל לא תקינה',not_allowed:'המייל הזה לא ברשימה. בקש/י מדני להוסיף אותך.',wait:'קוד כבר נשלח. אפשר לבקש שוב בעוד דקה.',
+  code:'הקוד לא נכון',expired:'הקוד פג תוקף. בקש/י קוד חדש.',password:'הסיסמה לא נכונה',locked:'יותר מדי ניסיונות. נסה שוב בעוד 15 דקות.',server:'שגיאה בשרת',noname:'חסר שם לקבוצה'};
 const er=r=>ERR[r&&r.error]||'משהו השתבש, נסה שוב';
-
-/* ---------- כניסת מתנדב ---------- */
-let ME={email:lg('msg_email'),token:lg('msg_token')};
-async function askCode(){
-  const e=$('em').value.trim().toLowerCase();$('emErr').textContent='';
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){$('emErr').textContent=ERR.email;return}
-  $('emBtn').disabled=true;const r=await call({a:'u_code',email:e});$('emBtn').disabled=false;
-  if(!r.ok&&r.error!=='wait'){$('emErr').textContent=er(r);return}
-  ME.email=e;$('emShow').textContent=e;$('cd').value='';$('cdErr').textContent='';only('vCode');
-  if(r.error==='wait')$('cdErr').textContent=ERR.wait;
-}
-async function verify(){
-  const c=$('cd').value.replace(/\D/g,'');if(c.length!==6){$('cdErr').textContent='6 ספרות';return}
-  $('cdBtn').disabled=true;const r=await call({a:'u_verify',email:ME.email,code:c});$('cdBtn').disabled=false;
-  if(!r.ok){$('cdErr').textContent=er(r);$('cd').select();return}
-  ME.token=r.token;lp('msg_email',ME.email);lp('msg_token',r.token);openChat(null,r.admin||'דני בן דוד');
-}
-function logout(){call({a:'u_logout',email:ME.email,token:ME.token});lp('msg_token',null);ME.token='';stop();$('em').value=ME.email;only('vLogin')}
-
-/* ---------- שיחה ---------- */
-let CUR=null,MSGS=[],SINCE=0,READ_OTHER=0,SEEN_OTHER=0,TIMER=0,UNREAD_AT=0,LASTRD=0;
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])}
+function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
 const T=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
 function dayName(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5),s=x=>x.toDateString();
   return s(d)===s(n)?'היום':s(d)===s(y)?'אתמול':d.toLocaleDateString('he-IL',Date.now()-t<6*864e5?{weekday:'long'}:{day:'numeric',month:'numeric',year:'numeric'})}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])}
-function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
-const TICK='<svg class="tk" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3.2 3.2L11 2"/><path d="M7.5 9.2L8 9.7 15.6 2"/></svg>';
-const TICK1='<svg class="tk sn" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l3.2 3.2L14 2"/></svg>';
-const mine=m=>IS_A?m.f==='a':m.f==='u';
-function render(keepPos){
-  const ch=$('chat'),atEnd=ch.scrollHeight-ch.scrollTop-ch.clientHeight<80;
-  if(!MSGS.length){ch.innerHTML=`<div class="empty">${IS_A?'עוד אין הודעות. כתוב משהו ראשון 👇':'כאן אפשר לכתוב לדני ישירות.<br>ההודעות נשמרות ורק שניכם רואים אותן.'}</div>`;return}
-  let h='',lastDay='',prev=null,unrDone=false;
-  for(const m of MSGS){
-    const dn=dayName(m.t);if(dn!==lastDay){h+=`<div class="day">${dn}</div>`;lastDay=dn;prev=null}
-    if(UNREAD_AT&&!unrDone&&!mine(m)&&m.t>UNREAD_AT){const n=MSGS.filter(x=>!mine(x)&&x.t>UNREAD_AT).length;h+=`<div class="unr">${n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו'}</div>`;unrDone=true;prev=null}
-    const me=mine(m),cont=prev&&mine(prev)===me&&m.t-prev.t<120000;
-    let tk='';if(me)tk=m.pend?'<span>🕓</span>':(m.t<=READ_OTHER?TICK.replace('class="tk"','class="tk rd"'):m.t<=SEEN_OTHER?TICK.replace('class="tk"','class="tk sn"'):TICK1);
-    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}"><div class="bb">${linkify(m.x)}<span class="mt">${tk}${T(m.t)}</span></div></div>`;
-    prev=m;
-  }
-  ch.innerHTML=h;
-  if(!keepPos||atEnd)ch.scrollTop=ch.scrollHeight;
+const COLORS=['#c2410c','#0e7490','#7c3aed','#be185d','#15803d','#1d4ed8','#b45309','#9333ea'];
+const colorOf=e=>{let h=0;for(const c of String(e))h=(h*31+c.charCodeAt(0))|0;return COLORS[Math.abs(h)%COLORS.length]};
+const ini=n=>esc((n||'?').trim().charAt(0));
+
+/* ---------- זיכרון מקומי: השיחות וההודעות נשמרות בטלפון ומוצגות מיד, והעדכון מגיע ברקע ---------- */
+const CK=()=>'msg_cache_'+(IS_A?'a':ME.email);
+function saveCache(){try{const M={};for(const k in MSGS)M[k]=(MSGS[k]||[]).filter(m=>!m.pend).slice(-200);
+  localStorage.setItem(CK(),JSON.stringify({REQS,CHATS,CONTACTS,MYNAME,MSGS:M,SEEN}))}catch(e){}}
+function loadCache(){try{const o=JSON.parse(localStorage.getItem(CK())||'null');if(!o)return;REQS=o.REQS||[];CHATS=o.CHATS||[];CONTACTS=o.CONTACTS||[];MYNAME=o.MYNAME||'';MSGS=o.MSGS||{};SEEN=o.SEEN||{}}catch(e){}}
+
+/* ---------- כניסה ---------- */
+async function askCode(){
+  const e=$('em').value.trim().toLowerCase();$('emErr').textContent='';
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){$('emErr').textContent=ERR.email;return}
+  $('emBtn').disabled=true;const r=await call({a:'u_code',email:e,name:$('nmIn').value.trim()},1);$('emBtn').disabled=false;
+  if(!r.ok&&r.error!=='wait'){$('emErr').textContent=er(r);if(r.error==='need_name')$('nmIn').focus();return}
+  ME.email=e;$('emShow').textContent=e;$('cd').value='';$('cdErr').textContent=r.error==='wait'?ERR.wait:'';only('vCode');
 }
-function merge(list){let ch=false;for(const m of list||[]){const i=MSGS.findIndex(x=>x.id===m.id);if(i<0){MSGS.push(m);ch=true}}MSGS.sort((a,b)=>a.t-b.t);return ch}
-function sub(){
-  if(IS_A){const on=Date.now()-SEEN_OTHER<90000;$('cSub').textContent=on?'מחובר/ת עכשיו':SEEN_OTHER?'נראה/תה לאחרונה '+dayName(SEEN_OTHER)+' ב-'+T(SEEN_OTHER):(CUR&&CUR.email)||''}
-  else $('cSub').textContent='איחוד הצלה';
+async function verify(){
+  const c=$('cd').value.replace(/\D/g,'');if(c.length!==6){$('cdErr').textContent='6 ספרות';return}
+  $('cdBtn').disabled=true;const r=await call({a:'u_verify',email:ME.email,code:c},1);$('cdBtn').disabled=false;
+  if(!r.ok){$('cdErr').textContent=er(r);$('cd').select();return}
+  ME.token=r.token;lp('msg_email',ME.email);lp('msg_token',r.token);if(r.pending)waitApproval();else start();
 }
-async function sync(first){
-  if(document.visibilityState==='hidden'&&!first)return;
-  const vis=document.visibilityState==='visible';
-  const lastOther=Math.max(0,...MSGS.filter(m=>!mine(m)).map(m=>m.t));
-  const rd=vis&&lastOther>LASTRD;
-  const o=IS_A?{a:'a_sync',admin:ADMINPW,email:CUR.email,since:SINCE,rd}:{a:'u_sync',email:ME.email,token:ME.token,since:SINCE,rd};
-  if(first)delete o.since;
-  const r=await call(o);
-  if(!r.ok){if(r.error==='auth'){lp('msg_token',null);stop();only('vLogin');$('emErr').textContent='צריך להיכנס מחדש';}else if(first&&r.error!=='net')toast(er(r));return}
-  if(rd)LASTRD=lastOther;
-  if(r.seenU!=null)SEEN_OTHER=Math.max(SEEN_OTHER,r.seenU);
-  if(r.same){sub();return}
-  SINCE=r.now-4000;
-  if(IS_A){READ_OTHER=r.readU||0;SEEN_OTHER=Math.max(SEEN_OTHER,r.seenU||0)}else{READ_OTHER=r.readA||0;SEEN_OTHER=Math.max(SEEN_OTHER,READ_OTHER);if(r.admin)$('cName').textContent=r.admin}
-  const changed=merge(r.msgs);
-  if(first){const mineLast=Math.max(0,...MSGS.filter(mine).map(m=>m.t));const ot=MSGS.filter(m=>!mine(m)&&m.t>mineLast);UNREAD_AT=ot.length?ot[0].t-1:0;
-    if(MSGS.length)LASTRD=0;}
-  render(!first&&!changed);sub();
-  if(changed&&!first&&MSGS.length&&!mine(MSGS[MSGS.length-1])){try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}
-  if(first&&rd===false&&vis)sync();
+async function adminLogin(){
+  const v=$('apw').value;if(!v)return;$('apwErr').textContent='';$('apwBtn').disabled=true;
+  const r=await fetch(API,{method:'POST',body:JSON.stringify({a:'sync',admin:v})}).then(r=>r.json()).catch(()=>({ok:false,error:'net'}));
+  $('apwBtn').disabled=false;
+  if(!r.ok){$('apwErr').textContent=er(r);return}
+  ADMINPW=v;IS_A=true;lp('msg_admin',v);$('apw').value='';start();
+}
+function logout(){
+  stop();
+  if(IS_A){lp('msg_admin',null);ADMINPW='';IS_A=false;if(FROM_HUB)goHome();else only('vLogin');return}
+  call({a:'logout'});lp(CK(),null);lp('msg_token',null);ME.token='';$('em').value=ME.email;only('vLogin');
+}
+
+/* מחכה לאישור: בודק כל 15 שניות, וכשאושר נכנס לבד */
+let WT=0;
+function waitApproval(){stop();only('vWait');clearInterval(WT);WT=setInterval(async()=>{if(document.visibilityState==='hidden')return;
+  const r=await call({a:'sync',since:0});if(r.ok){clearInterval(WT);toast('אושרת! ✓');start()}else if(r.error==='auth'){clearInterval(WT);lp('msg_token',null);only('vLogin');$('emErr').textContent='הבקשה לא אושרה'}},15000)}
+
+/* ---------- מצב ---------- */
+let REQS=[],CHATS=[],CONTACTS=[],MYNAME='',CUR=null,MSGS={},SINCE=0,SEEN={},TIMER=0,LASTRD={},UNREAD_AT=0,VIEW='list',BUSY=false;
+const chatOf=id=>CHATS.find(c=>c.id===id);
+const myId=()=>IS_A?'a':ME.email;
+const mine=m=>m.f===myId();
+const others=ch=>ch?ch.members.map(m=>m.e).filter(e=>e!==myId()):[];
+
+async function sync(full){
+  if(BUSY&&!full)return;
+  if(document.visibilityState==='hidden'&&!full)return;
+  BUSY=true;
+  try{
+    const ch=CUR&&chatOf(CUR);
+    const lastOther=CUR?Math.max(0,...(MSGS[CUR]||[]).filter(m=>!mine(m)).map(m=>m.t)):0;
+    const rd=CUR&&VIEW==='chat'&&document.visibilityState==='visible'&&lastOther>(LASTRD[CUR]||0)?CUR:'';
+    const peek=VIEW==='chat'&&ch?others(ch).slice(0,50):[];
+    const r=await call({a:'sync',since:full?0:SINCE,chat:CUR||'',rd,peek});
+    if(!r.ok){if(r.error==='pending'){stop();waitApproval();return}
+      if(r.error==='auth'){lp('msg_token',null);stop();only('vLogin');$('emErr').textContent='צריך להיכנס מחדש'}
+      else if(r.error==='password'||r.error==='locked'){lp('msg_admin',null);stop();if(!FROM_HUB){IS_A=false;only('aLogin');$('apwErr').textContent=er(r)}else toast(er(r))}
+      return}
+    if(rd)LASTRD[CUR]=lastOther;
+    Object.assign(SEEN,r.seen||{});
+    if(r.same){if(VIEW==='chat'){sub();render(true)}return}
+    SINCE=r.now-4000;CHATS=r.chats||[];MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
+    let changed=false;
+    if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
+      if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
+      for(const m of r.msgs)if(!L.some(x=>x.id===m.id)){L.push(m);changed=true}L.sort((a,b)=>a.t-b.t)}
+    saveCache();
+    if(VIEW==='list')drawList();
+    if(VIEW==='chat'){if(!chatOf(CUR)){toast('השיחה הזו כבר לא זמינה');showList();return}
+      head();render(!changed);sub();
+      if(changed&&!full){const L=MSGS[CUR];if(L.length&&!mine(L[L.length-1]))try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}
+    if(VIEW==='new')drawNew();
+  }finally{BUSY=false}
+  if(full&&VIEW==='chat'&&CUR)setTimeout(()=>sync(),50); // מיד סימון "נקרא"
 }
 function stop(){clearInterval(TIMER);TIMER=0}
-function openChat(u,name){
-  CUR=u;MSGS=[];SINCE=0;READ_OTHER=0;SEEN_OTHER=u?u.seenU||0:0;UNREAD_AT=0;LASTRD=0;
-  $('cName').textContent=name;$('cAv').textContent=(name||'?').trim().charAt(0);$('cBack').hidden=!IS_A;
-  $('chat').innerHTML='<div class="empty">טוען…</div>';only('cHd','chat','bar');sub();
-  stop();sync(true);TIMER=setInterval(()=>sync(),3500);
+function loop(ms){stop();TIMER=setInterval(()=>sync(),ms)}
+
+/* ---------- רשימת שיחות ---------- */
+function visibleChats(){return CHATS.filter(c=>c.type==='g'||c.last).sort((a,b)=>((b.last&&b.last.t)||b.created)-((a.last&&a.last.t)||a.created))}
+function drawList(){
+  const L=visibleChats(),un=L.filter(c=>c.unread).length;
+  $('lSub').textContent=(MYNAME||'')+(un?` · ${un} שיחות עם הודעות חדשות`:'')+(IS_A&&REQS.length?` · ${REQS.length} בקשות`:'');
+  let h='';
+  if(IS_A&&REQS.length)h+=`<div class="sec">בקשות הצטרפות (${REQS.length})</div>`+REQS.map(q=>`<div class="row"><div class="av">${ini(q.n)}</div><div class="tx"><div class="l1"><b>${esc(q.n)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(q.e)}</span></div></div>
+    <button class="rq ok" onclick="req('${esc(q.e)}',1)" aria-label="אישור">✓</button><button class="rq no" onclick="req('${esc(q.e)}',0)" aria-label="דחייה">✕</button></div>`).join('')+'<div class="sec">שיחות</div>';
+  if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
+  h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
+    const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'?c.last.n.split(' ')[0]+': ':''):'';
+    const tk=me?tickFor(c,c.last.t):'';
+    return `<button class="row" onclick="openChat('${esc(c.id)}')"><div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx">
+    <div class="l1"><b>${esc(c.name)}${on?'<i class="on"></i>':''}</b><small class="${c.unread?'nw':''}">${c.last?(dayName(c.last.t)==='היום'?T(c.last.t):dayName(c.last.t)):''}</small></div>
+    <div class="l2">${tk}<span>${c.last?esc(who+c.last.x):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.unread?`<i class="cnt">${c.unread}</i>`:''}</div></div></button>`}).join('')
+    :`<div class="empty">${IS_A?'עוד אין שיחות.<br>לוחצים על ＋ כדי להתחיל התכתבות חדשה.':'עוד אין הודעות.'}</div>`;
+  $('cList').innerHTML=h;
 }
-function back(){stop();CUR=null;showList()}
+function showList(){VIEW='list';CUR=null;only('lHd','cList',...(IS_A?['fab']:[]));$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
+function listMenu(ev){menuOf(ev,[
+  !standalone()?['📲 הוספה למסך הבית','install()']:null,
+  IS_A?['➕ התכתבות חדשה','openNew()']:null,
+  IS_A&&FROM_HUB?['🏠 חזרה לאקורדים','goHome()']:['🔒 יציאה מהמכשיר הזה','logout()']])}
+
+async function req(e,ok){
+  const q=REQS.find(x=>x.e===e);if(!ok&&!confirm('לדחות את הבקשה של '+(q?q.n:e)+'?'))return;
+  const r=await call({a:ok?'r_ok':'r_no',email:e});
+  if(!r.ok){toast(er(r));return}
+  REQS=REQS.filter(x=>x.e!==e);toast(ok?'אושר ✓ נשלח לו מייל':'הבקשה נדחתה');drawList();sync(true);
+}
+
+/* ---------- התכתבות חדשה (מנהל) ---------- */
+function openNew(){VIEW='new';CUR=null;only('nHd','nList');drawNew();sync(true);loop(10000)}
+function drawNew(){
+  $('nSub').textContent=CONTACTS.length+' אנשי קשר';
+  const C=[...CONTACTS].sort((a,b)=>(a.n||a.e).localeCompare(b.n||b.e,'he'));
+  $('nList').innerHTML=`<button class="row act" onclick="openGroup()"><div class="av g">👥</div><div class="tx"><div class="l1"><b>קבוצה חדשה</b></div></div></button>
+  <button class="row act" onclick="only('cAdd')"><div class="av">👤</div><div class="tx"><div class="l1"><b>איש קשר חדש</b></div></div></button>
+  <div class="sec">אנשי קשר</div>`+(C.length?C.map(c=>`<button class="row" onclick="openChat('p:${esc(c.e)}')"><div class="av">${ini(c.n||c.e)}</div><div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(c.e)}</span></div></div></button>`).join('')
+    :'<div class="empty">עוד אין אנשי קשר.<br>מוסיפים עם "איש קשר חדש".</div>');
+}
+async function addContact(){
+  const n=$('adN').value.trim(),e=$('adE').value.trim().toLowerCase();$('adErr').textContent='';
+  if(!n){$('adErr').textContent='חסר שם';return}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){$('adErr').textContent=ERR.email;return}
+  $('adBtn').disabled=true;const r=await call({a:'c_add',name:n,email:e,invite:$('adI').checked});$('adBtn').disabled=false;
+  if(!r.ok){$('adErr').textContent=er(r);return}
+  toast(r.mailErr?'נוסף, אבל המייל לא נשלח':$('adI').checked?'נוסף ונשלח לו מייל ✓':'נוסף ✓');$('adN').value='';$('adE').value='';
+  await sync(true);openChat(r.chat);
+}
+
+/* ---------- קבוצה: יצירה ועריכה ---------- */
+let G={edit:null,sel:new Set(),name:''};
+function openGroup(editId){
+  const ch=editId&&chatOf(editId);stop();
+  G={edit:editId||null,sel:new Set(ch?ch.members.map(m=>m.e).filter(e=>e!=='a'):[]),name:ch?ch.name:''};
+  VIEW='group';only('gHd','gForm','gOk');$('gTitle').textContent=ch?'עריכת קבוצה':'קבוצה חדשה';drawGroup();
+  if(!ch)setTimeout(()=>$('gN').focus(),60);
+}
+function drawGroup(){
+  $('gSub').textContent=G.sel.size?`נבחרו ${G.sel.size} משתתפים`:'בוחרים משתתפים';
+  const C=[...CONTACTS].sort((a,b)=>(a.n||a.e).localeCompare(b.n||b.e,'he'));
+  $('gForm').innerHTML=`<div class="gname"><div class="av g">👥</div><input id="gN" maxlength="50" placeholder="שם הקבוצה" value="${esc(G.name)}" oninput="G.name=this.value"></div>
+  <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')"><div class="av">${ini(c.n||c.e)}</div><div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div><span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
+    :'<div class="empty">קודם מוסיפים אנשי קשר.</div>');
+}
+function gTog(e){G.sel.has(e)?G.sel.delete(e):G.sel.add(e);const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}
+async function saveGroup(){
+  const name=(G.name||'').trim();if(!name){toast('חסר שם לקבוצה');$('gN').focus();return}
+  if(!G.sel.size){toast('בוחרים לפחות משתתף אחד');return}
+  $('gOk').disabled=true;
+  const r=await call(G.edit?{a:'g_edit',chat:G.edit,name,members:[...G.sel]}:{a:'g_new',name,members:[...G.sel]});
+  $('gOk').disabled=false;
+  if(!r.ok){toast(er(r));return}
+  toast(G.edit?'הקבוצה עודכנה ✓':'הקבוצה נוצרה ✓');await sync(true);openChat(G.edit||r.chat);
+}
+
+/* ---------- שיחה ---------- */
+const TK2=c=>`<svg class="tk ${c}" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M1 6l3.2 3.2L11 2"/><path d="M7.5 9.2L8 9.7 15.6 2"/></svg>`;
+const TK1='<svg class="tk sn" viewBox="0 0 18 11" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6l3.2 3.2L14 2"/></svg>';
+/* וי אחד אפור = נשלח · שני וי אפורים = הגיע לטלפון שלו · שני וי כחולים = קרא (בקבוצה: כולם) */
+function tickFor(ch,t){
+  if(t<=(ch.readAll||0))return TK2('rd');
+  const o=others(ch);
+  if(o.length&&o.every(p=>(SEEN[p]||0)>t||((CONTACTS.find(x=>x.e===p)||{}).seen||0)>t))return TK2('sn');
+  return TK1;
+}
+function openChat(id){
+  CUR=id;VIEW='chat';const L=MSGS[id]||[];
+  const ml=Math.max(0,...L.filter(mine).map(m=>m.t)),ch=chatOf(id),lastRead=ch?Date.now():0;
+  UNREAD_AT=0;if(ch&&ch.unread){const ot=L.filter(m=>!mine(m)&&m.t>ml);UNREAD_AT=ot.length?ot[Math.max(0,ot.length-ch.unread)].t-1:0}
+  only('cHd','chat','bar');head();sub();
+  if(L.length||ch)render();else $('chat').innerHTML='<div class="empty">טוען…</div>';
+  SINCE=0;sync(true);loop(3000);
+}
+function head(){
+  const ch=chatOf(CUR);
+  const nm=ch?ch.name:(CONTACTS.find(c=>'p:'+c.e===CUR)||{}).n||'';
+  $('cName').textContent=nm;$('cAv').textContent=ch&&ch.type==='g'?'👥':(nm||'?').trim().charAt(0);$('cAv').className='av'+(ch&&ch.type==='g'?' g':'');
+}
+function sub(){
+  const ch=chatOf(CUR);if(!ch){$('cSub').textContent='';return}
+  if(ch.type==='g'){$('cSub').textContent=ch.members.map(m=>m.e===myId()?'את/ה':m.n.split(' ')[0]).join(', ');return}
+  const s=SEEN[ch.peer]||0;
+  $('cSub').textContent=Date.now()-s<90000?'מחובר/ת עכשיו':s?'נראה/תה לאחרונה '+dayName(s)+' ב-'+T(s):'';
+}
+function render(keepPos){
+  const ch=chatOf(CUR),L=MSGS[CUR]||[],box=$('chat'),atEnd=box.scrollHeight-box.scrollTop-box.clientHeight<80;
+  if(!ch){box.innerHTML='<div class="empty">טוען…</div>';return}
+  if(!L.length){box.innerHTML=`<div class="empty">${ch.type==='g'?'זו תחילת הקבוצה "'+esc(ch.name)+'".<br>כל המשתתפים רואים את ההודעות כאן.':IS_A?'עוד אין הודעות. כתוב משהו ראשון 👇':'כאן אפשר לכתוב ל'+esc(ch.name)+' ישירות.'}</div>`;return}
+  let h=ch.type==='g'?`<div class="sys">👥 קבוצה של ${ch.members.length} משתתפים</div>`:'',lastDay='',prev=null,unrDone=false;
+  for(const m of L){
+    const dn=dayName(m.t);if(dn!==lastDay){h+=`<div class="day">${dn}</div>`;lastDay=dn;prev=null}
+    if(UNREAD_AT>0&&!unrDone&&!mine(m)&&m.t>UNREAD_AT){const n=L.filter(x=>!mine(x)&&x.t>UNREAD_AT).length;h+=`<div class="unr">${n===1?'הודעה אחת שלא נקראה':n+' הודעות שלא נקראו'}</div>`;unrDone=true;prev=null}
+    const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
+    const tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
+    const nm=ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
+    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}"><div class="bb">${nm}${linkify(m.x)}<span class="mt">${tk}${T(m.t)}</span></div></div>`;
+    prev=m;
+  }
+  if(box.innerHTML!==h){box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight}
+}
 function grow(){const t=$('tx');t.style.height='44px';t.style.height=Math.min(t.scrollHeight,140)+'px'}
 function key(e){if(e.key==='Enter'&&!e.shiftKey&&matchMedia('(pointer:fine)').matches){e.preventDefault();send()}}
 async function send(){
-  const t=$('tx'),text=t.value.trim();if(!text)return;
+  const t=$('tx'),text=t.value.trim();if(!text||!CUR)return;
   t.value='';grow();t.focus();
-  const tmp={id:'p'+Date.now(),f:IS_A?'a':'u',x:text,t:Date.now(),pend:1};MSGS.push(tmp);UNREAD_AT=0;render();
-  const r=await call(IS_A?{a:'a_send',admin:ADMINPW,email:CUR.email,text}:{a:'u_send',email:ME.email,token:ME.token,text});
-  MSGS=MSGS.filter(m=>m!==tmp);
-  if(r.ok){merge([r.msg])}else{toast('ההודעה לא נשלחה: '+er(r));if(!t.value){t.value=text;grow()}}
-  render();
+  const id=CUR,tmp={id:'p'+Date.now(),f:myId(),x:text,t:Date.now(),pend:1};(MSGS[id]=MSGS[id]||[]).push(tmp);UNREAD_AT=0;render();
+  const r=await call({a:'send',chat:id,text});
+  MSGS[id]=MSGS[id].filter(m=>m!==tmp);
+  if(r.ok){if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}else{toast('ההודעה לא נשלחה: '+er(r));if(!t.value){t.value=text;grow()}}
+  if(CUR===id)render();
 }
-function menu(ev){
+function chatInfo(){
+  const ch=chatOf(CUR);if(!ch||ch.type!=='g')return;
+  const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+  d.innerHTML=`<div><h3>👥 ${esc(ch.name)}</h3>${ch.members.map(m=>`<div>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</div>`).join('')}
+  ${IS_A?`<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove();openGroup(CUR)">עריכת הקבוצה</button>`:''}</div>`;
+  document.body.append(d);
+}
+function chatMenu(ev){
+  const ch=chatOf(CUR);if(!ch)return;
+  menuOf(ev,ch.type==='g'?[['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
+    :[IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
+}
+function menuOf(ev,items){
   ev.stopPropagation();document.querySelector('.menu')?.remove();
   const d=document.createElement('div');d.className='menu';
-  d.innerHTML=IS_A?`<button onclick="delUser()">🚫 ביטול הגישה של ${esc(CUR.name||CUR.email)}</button><button onclick="toast('${esc(CUR.email)}')">✉️ הצגת המייל</button>`
-    :`<button onclick="logout()">🔒 יציאה מהמכשיר הזה</button>`;
+  d.innerHTML=items.filter(Boolean).map(i=>`<button onclick="${i[1]}">${i[0]}</button>`).join('');
   document.body.append(d);setTimeout(()=>document.addEventListener('click',()=>d.remove(),{once:true}),0);
 }
+async function delGroup(){
+  const ch=chatOf(CUR);if(!ch||!confirm(`למחוק את הקבוצה "${ch.name}"? המשתתפים לא יראו אותה יותר.`))return;
+  const r=await call({a:'g_del',chat:CUR});if(r.ok){toast('הקבוצה נמחקה');showList()}else toast(er(r));
+}
+async function delContact(){
+  const ch=chatOf(CUR);if(!ch||!confirm(`לבטל את הגישה של ${ch.name}? ההודעות נשמרות.`))return;
+  const r=await call({a:'c_del',email:ch.peer});if(r.ok){toast('הגישה בוטלה');showList()}else toast(er(r));
+}
 
-/* ---------- דני: רשימה, הוספה, הסרה ---------- */
-let LIST=[],LSINCE=0,LTIMER=0;
-async function loadList(){
-  if(document.visibilityState==='hidden'||!$('aList').offsetParent&&$('aList').hidden)return;
-  const r=await call({a:'a_list',admin:ADMINPW,since:LSINCE});
-  if(!r.ok){if(!LIST.length)$('aList').innerHTML=`<div class="empty">${er(r)}</div>`;return}
-  if(r.same)return;LSINCE=r.now-4000;LIST=r.users;drawList();
-}
-function drawList(){
-  const L=[...LIST].sort((a,b)=>((b.last&&b.last.t)||b.added)-((a.last&&a.last.t)||a.added));
-  const unread=L.reduce((s,u)=>s+u.unread,0);$('lSub').textContent=L.length+' מתנדבים'+(unread?` · ${unread} לא נקראו`:'');
-  $('aList').innerHTML=L.length?L.map((u,i)=>{const on=Date.now()-u.seenU<90000;
-    return `<button class="row" onclick="openI(${LIST.indexOf(u)})"><div class="av">${esc((u.name||u.email).charAt(0))}</div><div class="tx">
-    <div class="l1"><b>${esc(u.name||u.email)}${on?'<i class="on" title="מחובר"></i>':''}</b><small class="${u.unread?'nw':''}">${u.last?(dayName(u.last.t)==='היום'?T(u.last.t):dayName(u.last.t)):''}</small></div>
-    <div class="l2"><span>${u.last?(u.last.f==='a'?'את/ה: ':'')+esc(u.last.x):'<i>עוד לא התכתבתם</i>'}</span>${u.unread?`<i class="cnt">${u.unread}</i>`:''}</div></div></button>`}).join('')
-    :'<div class="empty">עוד אין מתנדבים.<br>לוחצים על ＋ ומוסיפים שם ומייל.</div>';
-}
-function openI(i){const u=LIST[i];u.unread=0;openChat(u,u.name||u.email)}
-function showList(){only('lHd','aList','fab');LSINCE=0;loadList();clearInterval(LTIMER);LTIMER=setInterval(loadList,8000)}
-async function addUser(){
-  const n=$('adN').value.trim(),e=$('adE').value.trim().toLowerCase();$('adErr').textContent='';
-  if(!n){$('adErr').textContent='חסר שם';return}if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)){$('adErr').textContent=ERR.email;return}
-  $('adBtn').disabled=true;const r=await call({a:'a_add',admin:ADMINPW,name:n,email:e,invite:$('adI').checked});$('adBtn').disabled=false;
-  if(!r.ok){$('adErr').textContent=er(r);return}
-  toast(r.mailErr?'נוסף, אבל המייל לא נשלח':$('adI').checked?'נוסף ונשלח לו מייל ✓':'נוסף ✓');$('adN').value='';$('adE').value='';showList();
-}
-async function delUser(){
-  if(!CUR)return;const r=await call({a:'a_del',admin:ADMINPW,email:CUR.email});
-  if(r.ok){toast('הגישה בוטלה. ההודעות נשמרו.');back()}else toast(er(r));
+/* ---------- הורדה למסך הבית ---------- */
+let INST=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();INST=e});
+const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+async function install(){
+  if(INST){INST.prompt();const c=await INST.userChoice.catch(()=>({}));INST=null;if(c&&c.outcome==='accepted'){lp('msg_inst_hide','1');toast('נוסף למסך הבית ✓');if(VIEW==='list')drawList()}return}
+  const ios=/iPhone|iPad|iPod/.test(navigator.userAgent);
+  const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+  d.innerHTML=`<div><h3>📲 הוספה למסך הבית</h3>${ios
+    ?'1. לוחצים על כפתור השיתוף בתחתית ספארי<br>2. גוללים ובוחרים <b>"הוספה למסך הבית"</b><br>3. לוחצים <b>"הוסף"</b>'
+    :'1. לוחצים על <b>⋮</b> בפינה העליונה של כרום<br>2. בוחרים <b>"הוספה למסך הבית"</b> או <b>"התקנת אפליקציה"</b><br>3. מאשרים'}
+  <br>הסמל הכתום יופיע במסך, וההודעות ייפתחו כמו אפליקציה.<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove()">הבנתי</button>
+  <button class="lnk" style="width:100%" onclick="lp('msg_inst_hide','1');this.closest('.sheet').remove();drawList()">לא להציג שוב את הכפתור</button></div>`;
+  document.body.append(d);
 }
 
 /* ---------- התחלה ---------- */
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'){if(TIMER)sync();else if(IS_A)loadList()}});
-if(!API){only(IS_A?'lHd':'vLogin');if(IS_A){$('aList').hidden=false;$('aList').innerHTML='<div class="empty">המערכת עוד לא חוברה לגוגל.<br>צריך להתקין את msg-script.gs ולשלוח לי את הכתובת.</div>'}else{$('emErr').textContent=ERR.noapi}}
-else if(IS_A)showList();
-else if(ME.email&&ME.token)openChat(null,'דני בן דוד');
+function start(){if(IS_A&&FROM_HUB&&ADMINPW)lp('msg_admin',ADMINPW);loadCache();showList()}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&TIMER)sync()});
+if(IS_A||(ME.email&&ME.token))start();
 else{$('em').value=ME.email;only('vLogin')}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
