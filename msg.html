@@ -73,6 +73,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .aud .pr{flex:1;height:5px;border-radius:3px;background:#0002;position:relative;cursor:pointer}
 .aud .pr i{position:absolute;inset:0 auto 0 0;background:var(--or);border-radius:3px;width:0}
 .aud .ad{font-size:12px;color:var(--mut);min-width:34px}
+.pop{position:fixed;top:8px;left:8px;right:8px;z-index:13;background:var(--card);border-radius:16px;box-shadow:0 8px 28px #0004;display:flex;align-items:center;gap:12px;padding:10px 14px;transform:translateY(-130%);transition:transform .25s;cursor:pointer;border-inline-start:5px solid var(--or)}
+.pop.in{transform:none}
+.pop .tx{flex:1;min-width:0}.pop b{display:block;font-size:15.5px}.pop span{display:block;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.inst.ntf{background:#fff7d6;color:#92400e}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -253,7 +257,7 @@ async function call(o,noAuth){
 }
 const ERR={need_name:'בהרשמה ראשונה צריך לכתוב שם',net:'אין חיבור. בודק שוב…',email:'כתובת מייל לא תקינה',not_allowed:'המייל הזה לא ברשימה. בקש/י מדני להוסיף אותך.',wait:'קוד כבר נשלח. אפשר לבקש שוב בעוד דקה.',
   code:'הקוד לא נכון',expired:'הקוד פג תוקף. בקש/י קוד חדש.',password:'הסיסמה לא נכונה',locked:'יותר מדי ניסיונות. נסה שוב בעוד 15 דקות.',server:'שגיאה בשרת',noname:'חסר שם לקבוצה'};
-const er=r=>ERR[r&&r.error]||'משהו השתבש, נסה שוב';
+const er=r=>r&&r.error==='server'&&/permission|הרשא|authoriz/i.test(r.msg||'')?'חסרה הרשאה בגוגל: צריך להריץ setup בסקריפט':r&&r.error==='file'?'סוג הקובץ לא נתמך':ERR[r&&r.error]||'משהו השתבש, נסה שוב';
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c])}
 function linkify(s){return esc(s).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">$1</a>')}
 const T=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digit'});
@@ -302,7 +306,7 @@ function waitApproval(){stop();only('vWait');clearInterval(WT);WT=setInterval(as
   const r=await call({a:'sync',since:0});if(r.ok){clearInterval(WT);toast('אושרת! ✓');start()}else if(r.error==='auth'){clearInterval(WT);lp('msg_token',null);only('vLogin');$('emErr').textContent='הבקשה לא אושרה'}},15000)}
 
 /* ---------- מצב ---------- */
-let REQS=[],CHATS=[],CONTACTS=[],MYNAME='',CUR=null,MSGS={},SINCE=0,SEEN={},TIMER=0,LASTRD={},UNREAD_AT=0,VIEW='list',BUSY=false;
+let HID=0,LASTT=null,REQS=[],CHATS=[],CONTACTS=[],MYNAME='',CUR=null,MSGS={},SINCE=0,SEEN={},TIMER=0,LASTRD={},UNREAD_AT=0,VIEW='list',BUSY=false;
 const chatOf=id=>CHATS.find(c=>c.id===id);
 const myId=()=>IS_A?'a':ME.email;
 const mine=m=>m.f===myId();
@@ -310,7 +314,7 @@ const others=ch=>ch?ch.members.map(m=>m.e).filter(e=>e!==myId()):[];
 
 async function sync(full){
   if(BUSY&&!full)return;
-  if(document.visibilityState==='hidden'&&!full)return;
+  if(document.visibilityState==='hidden'&&!full){if(Date.now()-HID<15000)return;HID=Date.now()}
   BUSY=true;
   try{
     const ch=CUR&&chatOf(CUR);
@@ -327,7 +331,7 @@ async function sync(full){
     if(rd)LASTRD[CUR]=lastOther;
     Object.assign(SEEN,r.seen||{});
     if(r.same){if(VIEW==='chat'){sub();render(true)}return}
-    SINCE=r.now-4000;CHATS=r.chats||[];MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
+    SINCE=r.now-4000;CHATS=r.chats||[];checkNew();MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
     let changed=false;
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
@@ -352,6 +356,7 @@ function drawList(){
   let h='';
   if(IS_A&&REQS.length)h+=`<div class="sec">בקשות הצטרפות (${REQS.length})</div>`+REQS.map(q=>`<div class="row"><div class="av">${ini(q.n)}</div><div class="tx"><div class="l1"><b>${esc(q.n)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(q.e)}</span></div></div>
     <button class="rq ok" onclick="req('${esc(q.e)}',1)" aria-label="אישור">✓</button><button class="rq no" onclick="req('${esc(q.e)}',0)" aria-label="דחייה">✕</button></div>`).join('')+'<div class="sec">שיחות</div>';
+  if('Notification' in window&&Notification.permission==='default')h+=`<button class="inst ntf" onclick="askNotify()">🔔 הפעלת התראות על הודעות חדשות</button>`;
   if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
   h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
     const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'?c.last.n.split(' ')[0]+': ':''):'';
@@ -366,6 +371,7 @@ function showList(){VIEW='list';CUR=null;only('lHd','cList',...(IS_A?['fab']:[])
 function listMenu(ev){menuOf(ev,[
   !standalone()?['📲 הוספה למסך הבית','install()']:null,
   IS_A?['➕ התכתבות חדשה','openNew()']:null,
+  'Notification' in window&&Notification.permission!=='granted'?['🔔 הפעלת התראות','askNotify()']:null,
   IS_A&&FROM_HUB?['🏠 חזרה לאקורדים','goHome()']:['🔒 יציאה מהמכשיר הזה','logout()']])}
 
 async function req(e,ok){
@@ -514,6 +520,47 @@ async function delContact(){
   const r=await call({a:'c_del',email:ch.peer});if(r.ok){toast('הגישה בוטלה');showList()}else toast(er(r));
 }
 
+/* ---------- הודעה נכנסת קופצת ---------- */
+/* באפליקציה פתוחה: באנר למעלה + רטט + צליל. כשהאפליקציה ברקע: התראה של הטלפון */
+function checkNew(){
+  const first=LASTT===null;if(first)LASTT=JSON.parse(lg('msg_lastt_'+myId())||'{}');
+  const fresh=[];
+  for(const c of CHATS){const l=c.last;if(!l)continue;const prev=LASTT[c.id]||0;
+    if(l.t>prev){LASTT[c.id]=l.t;if(prev&&l.f!==myId())fresh.push(c);else if(!prev&&!first&&l.f!==myId())fresh.push(c)}}
+  lp('msg_lastt_'+myId(),JSON.stringify(LASTT));
+  for(const c of fresh){
+    const here=VIEW==='chat'&&CUR===c.id&&document.visibilityState==='visible';
+    if(here)continue;
+    const who=c.type==='g'?c.name:c.name,txt=(c.type==='g'?c.last.n.split(' ')[0]+': ':'')+(c.last.x||(c.last.k==='img'?'📷 תמונה':'🎤 הקלטה'));
+    if(document.visibilityState==='visible')popIn(c,who,txt);else sysNotify(c,who,txt);
+  }
+}
+let POPT=0;
+function popIn(c,who,txt){
+  document.querySelector('.pop')?.remove();
+  const d=document.createElement('div');d.className='pop';
+  d.innerHTML=`<div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx"><b>${esc(who)}</b><span>${esc(txt)}</span></div>`;
+  d.onclick=()=>{d.remove();openChat(c.id)};document.body.append(d);requestAnimationFrame(()=>d.classList.add('in'));
+  clearTimeout(POPT);POPT=setTimeout(()=>{d.classList.remove('in');setTimeout(()=>d.remove(),300)},4500);
+  ding();try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
+}
+let ACTX=null;
+function ding(){try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();const t=ACTX.currentTime;
+  [[880,0],[1320,.12]].forEach(([f,d])=>{const o=ACTX.createOscillator(),g=ACTX.createGain();o.frequency.value=f;o.type='sine';
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.25);o.connect(g).connect(ACTX.destination);o.start(t+d);o.stop(t+d+.3)})}catch(e){}}
+async function sysNotify(c,who,txt){
+  if(!('Notification' in window)||Notification.permission!=='granted')return;
+  try{const reg=await navigator.serviceWorker.ready;
+    reg.showNotification(who,{body:txt,icon:'icons/msg-192.png',badge:'icons/msg-192.png',tag:c.id,renotify:true,vibrate:[100,60,100],data:{chat:c.id}})}
+  catch(e){try{new Notification(who,{body:txt,icon:'icons/msg-192.png',tag:c.id})}catch(x){}}
+}
+async function askNotify(){
+  if(!('Notification' in window)){toast('הדפדפן הזה לא תומך בהתראות');return}
+  const p=await Notification.requestPermission();
+  toast(p==='granted'?'התראות הופעלו ✓':'ההתראות חסומות. אפשר לאשר בהגדרות האתר בדפדפן');if(VIEW==='list')drawList();
+}
+navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(e.data&&e.data.openChat){openChat(e.data.openChat)}});
+
 /* ---------- תמונות והקלטות ---------- */
 let REC=null,BURL={},PLAY={id:null,on:false,p:0},AUD=new Audio();
 const dur=s=>{s=Math.round(s||0);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
@@ -604,7 +651,8 @@ async function install(){
 }
 
 /* ---------- התחלה ---------- */
-function start(){if(IS_A&&FROM_HUB&&ADMINPW)lp('msg_admin',ADMINPW);loadCache();showList()}
+function start(){if(IS_A&&FROM_HUB&&ADMINPW)lp('msg_admin',ADMINPW);loadCache();showList();
+  const m=location.hash.match(/chat=([^&]+)/);if(m){history.replaceState(null,'',location.pathname);openChat(decodeURIComponent(m[1]))}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&TIMER)sync()});
 if(IS_A||(ME.email&&ME.token))start();
 else{$('em').value=ME.email;only('vLogin')}
