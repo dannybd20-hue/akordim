@@ -414,12 +414,13 @@ function waKey_() {
 function waSheet_() {
   const ss = ss_();
   let sh = ss.getSheetByName('wa');
-  if (!sh) { sh = ss.insertSheet('wa'); sh.appendRow(['waId', 'name', 'target', 'lastAt']); }
+  if (!sh) { sh = ss.insertSheet('wa'); sh.appendRow(['waId', 'name', 'target', 'lastAt', 'mode']); }
+  if (sh.getRange(1, 5).getValue() !== 'mode') sh.getRange(1, 5).setValue('mode');
   return sh;
 }
 function waRows_() {
   const sh = waSheet_(), v = sh.getDataRange().getValues(), list = [];
-  for (let i = 1; i < v.length; i++) list.push({ row: i + 1, id: String(v[i][0]), name: String(v[i][1] || ''), target: String(v[i][2] || ''), lastAt: +v[i][3] || 0 });
+  for (let i = 1; i < v.length; i++) list.push({ row: i + 1, id: String(v[i][0]), name: String(v[i][1] || ''), target: String(v[i][2] || ''), lastAt: +v[i][3] || 0, mode: String(v[i][4] || '') });
   return { sh, list };
 }
 function waAgent_(d) {
@@ -438,18 +439,18 @@ function waAgent_(d) {
     } finally { lock.releaseLock(); }
   }
   const map = {};
-  W.list.forEach(r => { if (r.target) map[r.id] = 1; });
+  W.list.forEach(r => { if (r.target) map[r.id] = r.mode === 'f' ? 1 : 's'; });
   if (d.a !== 'wa_in') return out_({ ok: true, map });
   const r = W.list.find(x => x.id === String(d.wa));
   if (!r || !r.target) return out_({ ok: true, skip: 1, map });
-  const mid = cut_(d.mid, 120);
+  const sum = !!d.sum, mid = sum ? '' : cut_(d.mid, 120);
   if (mid && C().get('wm_' + sha_(mid))) return out_({ ok: true, dup: 1, map });
   const text = cut_(d.text, MAX_TEXT).trim();
   if (!text) return out_({ ok: true, map });
   const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === r.target && x.active);
   if (!ch) return out_({ ok: true, skip: 1, map });
   const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
-  const meta = { wf: cut_(d.sender, 60) || r.name, wg: r.name };
+  const meta = sum ? { wf: '📋 סיכום יומי', wg: r.name, sum: 1, n: +d.n || 0 } : { wf: cut_(d.sender, 60) || r.name, wg: r.name };
   ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
   if (mid) C().put('wm_' + sha_(mid), '1', 21600);
   W.sh.getRange(r.row, 4).setValue(t);
@@ -457,13 +458,23 @@ function waAgent_(d) {
   try { push_(parts_(ch)); } catch (x) {}
   return out_({ ok: true, map });
 }
+// קבוצה באפליקציה עם אותו שם כמו קבוצת וואטסאפ מתחברת אליה לבד, במצב סיכום יומי
+function waNorm_(n) { return String(n || '').replace(/📲/g, '').replace(/[\s\u200e\u200f"'״׳.,\-–_]+/g, '').toLowerCase(); }
+function waAutoLink_(chatId, name) {
+  const k = waNorm_(name); if (!k) return '';
+  const W = waRows_(), r = W.list.find(x => !x.target && waNorm_(x.name) === k);
+  if (!r) return '';
+  W.sh.getRange(r.row, 3).setValue(chatId); W.sh.getRange(r.row, 5).setValue('s');
+  return r.name;
+}
 function waList_() {
   return out_({ ok: true, key: waKey_(), agentSeen: +(C().get('waSeen') || 0),
-    groups: waRows_().list.map(r => ({ id: r.id, name: r.name, target: r.target, lastAt: r.lastAt })) });
+    groups: waRows_().list.map(r => ({ id: r.id, name: r.name, target: r.target, lastAt: r.lastAt, mode: r.mode === 'f' ? 'f' : 's' })) });
 }
 function waSet_(d, ss, U) {
   const W = waRows_(), r = W.list.find(x => x.id === String(d.id));
   if (!r) return out_({ ok: false, error: 'nochat' });
+  if (d.mode != null) { const m = d.mode === 'f' ? 'f' : 's'; W.sh.getRange(r.row, 5).setValue(m); bumpIds_(['a']); return out_({ ok: true, mode: m }); }
   let target = cut_(d.target, 120);
   if (target === 'mine') {
     const Ch = chats_(ss, U), nm = '📲 ' + r.name, ex = Ch.list.find(x => x.type === 'g' && x.active && x.name === nm);
@@ -575,7 +586,8 @@ function admin_(d) {
       const id = 'g:' + now.toString(36) + Math.random().toString(36).slice(2, 5);
       Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}', cut_(d.desc, 500).trim(), '']);
       bumpIds_(['a'].concat(mem));
-      return out_({ ok: true, chat: id });
+      let wa = ''; try { wa = waAutoLink_(id, name); } catch (x) {}
+      return out_({ ok: true, chat: id, wa });
     }
     const ch = Ch.list.find(x => x.id === d.chat && x.type === 'g');
     if (!ch) return out_({ ok: false, error: 'nochat' });
@@ -584,7 +596,8 @@ function admin_(d) {
       Ch.sh.getRange(ch.row, 3, 1, 2).setValues([[name, mem.join(',')]]);
       if (d.desc != null) Ch.sh.getRange(ch.row, 8).setValue(cut_(d.desc, 500).trim());
       bumpIds_(['a'].concat(mem, ch.members));
-      return out_({ ok: true });
+      let wa = ''; if (name !== ch.name) try { wa = waAutoLink_(ch.id, name); } catch (x) {}
+      return out_({ ok: true, wa });
     }
     if (d.a === 'g_photo') {
       let fid = '';

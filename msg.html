@@ -118,6 +118,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wa-row .l{flex:1;min-width:0;font-size:15px}.wa-row .l small{display:block;color:var(--mut);font-size:12px}
 .wa-row select{max-width:46%;border:1.5px solid var(--bd);border-radius:10px;padding:7px 6px;font:14px Heebo,sans-serif;background:var(--card);color:var(--tx)}
 .wa-row select.on{border-color:#25a35a;color:#15803d;font-weight:700}
+.wa-row{flex-wrap:wrap}.wa-row select.wa-mode{max-width:none;flex-basis:100%;margin-top:-2px}
 .who.wa{color:#15803d}
 .av.ph{background-size:cover!important;background-position:center!important;color:transparent!important;font-size:0!important}
 .gpic{position:relative;width:64px;height:64px;flex:none;cursor:pointer}
@@ -575,7 +576,7 @@ async function saveGroup(){if($('gD'))G.desc=$('gD').value;
   if(G.pic){const p=await call({a:'g_photo',chat:cid,mime:'image/jpeg',data:await b64(G.pic)});if(p.ok&&p.pv){GPURL[cid+'_'+p.pv]=G.picUrl;cachePut('g_'+cid+'_'+p.pv,G.pic)}else if(!p.ok)toast('התמונה לא נשמרה: '+er(p))}
   else if(G.rmPic&&G.edit)await call({a:'g_photo',chat:cid,remove:1});
   $('gOk').disabled=false;
-  toast(G.edit?'הקבוצה עודכנה ✓':'הקבוצה נוצרה ✓');await sync(true);openChat(G.edit||r.chat);
+  toast(r.wa?'📲 מחובר לקבוצת הוואטסאפ "'+r.wa+'": סיכום יומי יגיע לכאן':G.edit?'הקבוצה עודכנה ✓':'הקבוצה נוצרה ✓');await sync(true);openChat(G.edit||r.chat);
 }
 
 /* ---------- שיחה ---------- */
@@ -1010,7 +1011,7 @@ async function drawWa(){
   const st=ago===null?'⚪ הסוכן עוד לא התחבר':ago<3?'🟢 הסוכן במחשב מחובר':'🟠 הסוכן דיווח לאחרונה לפני '+(ago<60?ago+' דק\'':Math.round(ago/60)+' שעות');
   const opts=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));
   WAG=(r.groups||[]).sort((a,b)=>(b.target?1:0)-(a.target?1:0)||(b.lastAt-a.lastAt)||a.name.localeCompare(b.name,'he'));WAOPTS=opts;
-  box.innerHTML=`<h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">${st}<small>הסוכן לא כותב בוואטסאפ ולא מסמן כנקרא. בוחרים לכל קבוצה לאן להעביר.</small></span></div>`+
+  box.innerHTML=`<h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">${st}<small>הסוכן לא כותב בוואטסאפ ולא מסמן כנקרא. בוחרים לכל קבוצה לאן להעביר, והאם לקבל סיכום יומי או כל הודעה.</small></span></div>`+
     (WAG.length?`<input class="waq" id="waQ" type="search" placeholder="🔍 חיפוש קבוצה (${WAG.length})" oninput="waRows()"><div id="waRowsBox"></div>`
     :'<div class="sr"><span class="l">עוד אין קבוצות. הן יופיעו כאן אחרי שהסוכן במחשב יתעדכן ויעלה.</span></div>');
   if(WAG.length)waRows();
@@ -1023,14 +1024,20 @@ function waRows(){
   $('waRowsBox').innerHTML=L.length?L.slice(0,150).map(g=>`<div class="wa-row"><span class="l">${esc(g.name)}${g.lastAt?`<small>הועבר לאחרונה ${dayName(g.lastAt)} ${T(g.lastAt)}</small>`:''}</span>
       <select class="${g.target?'on':''}" onchange="waSet('${esc(g.id)}',this)"><option value="">כבוי</option><option value="mine">📲 שיחה משלי (רק אני)</option>
       ${WAOPTS.map(o=>`<option value="${esc(o[0])}" ${o[0]===g.target?'selected':''}>${esc(o[1])}</option>`).join('')}
-      ${g.target&&!WAOPTS.some(o=>o[0]===g.target)?`<option value="${esc(g.target)}" selected>${esc((CHATS.find(c=>c.id===g.target)||{}).name||'שיחה')}</option>`:''}</select></div>`).join('')
+      ${g.target&&!WAOPTS.some(o=>o[0]===g.target)?`<option value="${esc(g.target)}" selected>${esc((CHATS.find(c=>c.id===g.target)||{}).name||'שיחה')}</option>`:''}</select>
+      ${g.target?`<select class="on wa-mode" onchange="waMode('${esc(g.id)}',this)"><option value="s" ${g.mode!=='f'?'selected':''}>📋 סיכום יומי</option><option value="f" ${g.mode==='f'?'selected':''}>💬 כל הודעה</option></select>`:''}</div>`).join('')
     +(L.length>150?`<div class="sr"><span class="l"><small>מוצגות 150 ראשונות. אפשר לצמצם עם החיפוש.</small></span></div>`:'')
     :'<div class="sr"><span class="l">לא נמצאה קבוצה בשם הזה</span></div>';
 }
 async function waSet(id,sel){
   sel.disabled=true;const r=await call({a:'wa_set',id,target:sel.value});sel.disabled=false;
   if(!r.ok){toast(er(r));return}
-  toast(sel.value?'ההודעות מהקבוצה יועברו ✓':'ההעברה כובתה');const g=WAG.find(x=>x.id===id);if(g)g.target=r.target||'';sel.className=sel.value?'on':'';if(sel.value==='mine'){await sync(true);WAOPTS=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));waRows()}
+  toast(sel.value?'יגיע סיכום יומי מהקבוצה ✓':'ההעברה כובתה');const g=WAG.find(x=>x.id===id);if(g){g.target=r.target||'';if(!g.mode)g.mode='s'}waRows();sel.className=sel.value?'on':'';if(sel.value==='mine'){await sync(true);WAOPTS=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));waRows()}
+}
+async function waMode(id,sel){
+  sel.disabled=true;const r=await call({a:'wa_set',id,mode:sel.value});sel.disabled=false;
+  if(!r.ok){toast(er(r));return}
+  const g=WAG.find(x=>x.id===id);if(g)g.mode=r.mode;toast(r.mode==='f'?'כל הודעה תועבר ✓':'יגיע סיכום יומי ✓');
 }
 function setPref(k,v){PREF[k]=v?1:0;lp('msg_pref',JSON.stringify(PREF));if(k==='sound'&&v)ding()}
 async function saveName(){
