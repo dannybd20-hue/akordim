@@ -109,6 +109,7 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQ_NOTIF)
 
+        KeepService.start(this)
         FirebaseMessaging.getInstance().token.addOnSuccessListener { t ->
             if (t != null) { App.prefs(this).edit().putString("token", t).apply(); sendToken(t) }
         }
@@ -213,6 +214,11 @@ class MainActivity : Activity() {
         @JavascriptInterface fun getChatPrefs(chat: String): String = App.prefs(this@MainActivity).getString("c_$chat", "{}") ?: "{}"
         @JavascriptInterface fun setChatPrefs(chat: String, json: String) { App.prefs(this@MainActivity).edit().putString("c_$chat", json).apply() }
         @JavascriptInterface fun setAuth(json: String) { App.prefs(this@MainActivity).edit().putString("auth", json).apply() }
+        @JavascriptInterface fun keepPref(): Boolean = App.prefs(this@MainActivity).getBoolean("keep", true)
+        @JavascriptInterface fun setKeep(on: Boolean) {
+            App.prefs(this@MainActivity).edit().putBoolean("keep", on).apply()
+            if (on) KeepService.start(this@MainActivity) else KeepService.stop(this@MainActivity)
+        }
         @JavascriptInterface fun setMuted(json: String) { App.prefs(this@MainActivity).edit().putString("muted", json).apply() }
 
         @JavascriptInterface fun pickSound(chat: String) = runOnUiThread {
