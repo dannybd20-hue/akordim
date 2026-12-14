@@ -111,6 +111,8 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpb{flex:none;display:flex;align-items:center;gap:8px;background:var(--bg);padding:6px 12px 0}
 .rpb .q{flex:1;margin:0;background:var(--card);cursor:default}
 .rpb button{border:0;background:none;font-size:20px;color:var(--mut);padding:4px 8px}
+.waq{width:100%;border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;font:15.5px Heebo,sans-serif;background:var(--bg);color:var(--tx);margin:6px 0 4px}
+.waq:focus{outline:0;border-color:var(--or)}
 .wa-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}
 .wa-row:last-child{border-bottom:0}
 .wa-row .l{flex:1;min-width:0;font-size:15px}.wa-row .l small{display:block;color:var(--mut);font-size:12px}
@@ -691,18 +693,28 @@ async function drawWa(){
   const ago=r.agentSeen?Math.round((Date.now()-r.agentSeen)/60000):null;
   const st=ago===null?'⚪ הסוכן עוד לא התחבר':ago<3?'🟢 הסוכן במחשב מחובר':'🟠 הסוכן דיווח לאחרונה לפני '+(ago<60?ago+' דק\'':Math.round(ago/60)+' שעות');
   const opts=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));
-  const G=(r.groups||[]).sort((a,b)=>(b.target?1:0)-(a.target?1:0)||(b.lastAt-a.lastAt)||a.name.localeCompare(b.name,'he'));
+  WAG=(r.groups||[]).sort((a,b)=>(b.target?1:0)-(a.target?1:0)||(b.lastAt-a.lastAt)||a.name.localeCompare(b.name,'he'));WAOPTS=opts;
   box.innerHTML=`<h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">${st}<small>הסוכן לא כותב בוואטסאפ ולא מסמן כנקרא. בוחרים לכל קבוצה לאן להעביר.</small></span></div>`+
-    (G.length?G.map(g=>`<div class="wa-row"><span class="l">${esc(g.name)}${g.lastAt?`<small>הועבר לאחרונה ${dayName(g.lastAt)} ${T(g.lastAt)}</small>`:''}</span>
-      <select class="${g.target?'on':''}" onchange="waSet('${esc(g.id)}',this)"><option value="">כבוי</option><option value="mine">📲 שיחה משלי (רק אני)</option>
-      ${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===g.target?'selected':''}>${esc(o[1])}</option>`).join('')}
-      ${g.target&&!opts.some(o=>o[0]===g.target)?`<option value="${esc(g.target)}" selected>${esc((CHATS.find(c=>c.id===g.target)||{}).name||'שיחה')}</option>`:''}</select></div>`).join('')
+    (WAG.length?`<input class="waq" id="waQ" type="search" placeholder="🔍 חיפוש קבוצה (${WAG.length})" oninput="waRows()"><div id="waRowsBox"></div>`
     :'<div class="sr"><span class="l">עוד אין קבוצות. הן יופיעו כאן אחרי שהסוכן במחשב יתעדכן ויעלה.</span></div>');
+  if(WAG.length)waRows();
+}
+let WAG=[],WAOPTS=[];
+/* חיפוש: לפי חלק מהשם, בלי תלות ברווחים ובאותיות גדולות/קטנות */
+function waRows(){
+  const q=(($('waQ')||{}).value||'').trim().toLowerCase().replace(/\s+/g,' ');
+  const L=q?WAG.filter(g=>g.name.toLowerCase().includes(q)):WAG;
+  $('waRowsBox').innerHTML=L.length?L.slice(0,150).map(g=>`<div class="wa-row"><span class="l">${esc(g.name)}${g.lastAt?`<small>הועבר לאחרונה ${dayName(g.lastAt)} ${T(g.lastAt)}</small>`:''}</span>
+      <select class="${g.target?'on':''}" onchange="waSet('${esc(g.id)}',this)"><option value="">כבוי</option><option value="mine">📲 שיחה משלי (רק אני)</option>
+      ${WAOPTS.map(o=>`<option value="${esc(o[0])}" ${o[0]===g.target?'selected':''}>${esc(o[1])}</option>`).join('')}
+      ${g.target&&!WAOPTS.some(o=>o[0]===g.target)?`<option value="${esc(g.target)}" selected>${esc((CHATS.find(c=>c.id===g.target)||{}).name||'שיחה')}</option>`:''}</select></div>`).join('')
+    +(L.length>150?`<div class="sr"><span class="l"><small>מוצגות 150 ראשונות. אפשר לצמצם עם החיפוש.</small></span></div>`:'')
+    :'<div class="sr"><span class="l">לא נמצאה קבוצה בשם הזה</span></div>';
 }
 async function waSet(id,sel){
   sel.disabled=true;const r=await call({a:'wa_set',id,target:sel.value});sel.disabled=false;
   if(!r.ok){toast(er(r));return}
-  toast(sel.value?'ההודעות מהקבוצה יועברו ✓':'ההעברה כובתה');await sync(true);drawWa();
+  toast(sel.value?'ההודעות מהקבוצה יועברו ✓':'ההעברה כובתה');const g=WAG.find(x=>x.id===id);if(g)g.target=r.target||'';sel.className=sel.value?'on':'';if(sel.value==='mine'){await sync(true);WAOPTS=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));waRows()}
 }
 function setPref(k,v){PREF[k]=v?1:0;lp('msg_pref',JSON.stringify(PREF));if(k==='sound'&&v)ding()}
 async function saveName(){
