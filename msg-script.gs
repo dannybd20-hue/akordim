@@ -137,6 +137,7 @@ function route_(d) {
   if (d.a === 'file') return file_(d, me);
   if (d.a === 'gphoto') return gphoto_(d, me);
   if (d.a === 'react') return react_(d, me);
+  if (d.a === 'edit') return edit_(d, me);
   if (d.a === 'push_sub') return pushSub_(d, me, true);
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
@@ -163,7 +164,8 @@ function sync_(d, me) {
       members: parts_(ch).map(p => ({ e: p, n: name(p) })),
       unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
-      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null };
+      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null,
+      at: ms.some(m => m.f !== me && m.t > (ch.reads[me] || 0) && m.mn && m.mn.indexOf(me) >= 0) };
     if (ch.type === 'p') o.peer = others[0];
     else { o.reads = ch.reads; o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
     return o;
@@ -173,7 +175,7 @@ function sync_(d, me) {
   if (d.chat) {
     const ch = Ch.list.find(x => x.id === d.chat);
     if (ch && canSee_(ch, me, U)) {
-      r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since).map(pub);
+      r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since || (m.ed && m.ed > +d.since)).map(pub);
       r.reacts = reacts_(ss).filter(x => x.c === ch.id).map(x => ({ m: x.m, w: x.w, e: x.e, n: name(x.w) }));
     }
   }
@@ -205,6 +207,7 @@ function send_(d, me) {
     if (kind === 'vid') { meta.d = Math.min(36000, Math.round(+d.d || 0)); const tb = String(d.tb || ''); if (/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(tb) && tb.length < 30000) meta.tb = tb; }
   }
   if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120), rk: cut_(d.rk, 5) });
+  if (Array.isArray(d.mn) && ch.type === 'g') { const P = parts_(ch), mn = d.mn.map(x => cut_(x, 120)).filter((x, i, a) => P.indexOf(x) >= 0 && x !== me && a.indexOf(x) === i).slice(0, 50); if (mn.length) meta.mn = mn; }
   ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, Object.keys(meta).length ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
@@ -236,6 +239,26 @@ function react_(d, me) {
   } finally { lock.releaseLock(); }
   bumpIds_(parts_(ch));
   return out_({ ok: true });
+}
+// עריכת הודעה: רק מי ששלח, רק טקסט (או כיתוב של קובץ)
+function edit_(d, me) {
+  const text = cut_(d.text, MAX_TEXT).trim(), mid = cut_(d.mid, 40);
+  if (!mid) return out_({ ok: false });
+  const ss = ss_(), sh = ss.getSheetByName('msgs'), v = sh.getDataRange().getValues();
+  let i = 1; for (; i < v.length; i++) if (String(v[i][0]) === mid) break;
+  if (i >= v.length) return out_({ ok: false, error: 'nomsg' });
+  let chat = String(v[i][1]).toLowerCase(), f = String(v[i][2]);
+  if (chat.indexOf(':') < 0) { if (f === 'u') f = chat; chat = 'p:' + chat; }
+  if (f !== me) return out_({ ok: false, error: 'notmine' });
+  if (!text && !v[i][5]) return out_({ ok: false, error: 'empty' });
+  const U = users_(ss), ch = chats_(ss, U).list.find(x => x.id === chat);
+  if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
+  let meta = {}; try { meta = JSON.parse(v[i][7] || '{}'); } catch (x) {}
+  meta.ed = Date.now();
+  sh.getRange(i + 1, 4).setValue("'" + text);
+  sh.getRange(i + 1, 8).setValue(JSON.stringify(meta));
+  bumpIds_(parts_(ch));
+  return out_({ ok: true, ed: meta.ed });
 }
 function gphoto_(d, me) {
   const ss = ss_(), U = users_(ss), ch = chats_(ss, null).list.find(x => x.id === String(d.chat));
