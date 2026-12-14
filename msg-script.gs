@@ -136,6 +136,7 @@ function route_(d) {
   if (d.a === 'send') return send_(d, me);
   if (d.a === 'file') return file_(d, me);
   if (d.a === 'gphoto') return gphoto_(d, me);
+  if (d.a === 'react') return react_(d, me);
   if (d.a === 'push_sub') return pushSub_(d, me, true);
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
@@ -171,7 +172,10 @@ function sync_(d, me) {
   const pub = m => { const o = Object.assign({}, m); delete o.fid; return o; };
   if (d.chat) {
     const ch = Ch.list.find(x => x.id === d.chat);
-    if (ch && canSee_(ch, me, U)) r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since).map(pub);
+    if (ch && canSee_(ch, me, U)) {
+      r.msgs = (by[ch.id] || []).filter(m => !d.since || m.t > +d.since).map(pub);
+      r.reacts = reacts_(ss).filter(x => x.c === ch.id).map(x => ({ m: x.m, w: x.w, e: x.e, n: name(x.w) }));
+    }
   }
   if (me === 'a') {
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email) }));
@@ -208,6 +212,31 @@ function send_(d, me) {
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
 
+// ---------- תגובות אימוג'י ----------
+function reactSheet_(ss) {
+  let sh = ss.getSheetByName('reacts');
+  if (!sh) { sh = ss.insertSheet('reacts'); sh.appendRow(['msg', 'chat', 'who', 'emoji', 't']); }
+  return sh;
+}
+function reacts_(ss) {
+  const v = reactSheet_(ss).getDataRange().getValues(), r = [];
+  for (let i = 1; i < v.length; i++) r.push({ row: i + 1, m: String(v[i][0]), c: String(v[i][1]), w: String(v[i][2]), e: String(v[i][3]), t: +v[i][4] });
+  return r;
+}
+function react_(d, me) {
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === d.chat);
+  if (!ch || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nochat' });
+  const mid = cut_(d.mid, 40), e = cut_(d.e, 16).trim();
+  if (!mid) return out_({ ok: false });
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const sh = reactSheet_(ss), ex = reacts_(ss).find(x => x.m === mid && x.w === me);
+    if (ex) { if (e) sh.getRange(ex.row, 4, 1, 2).setValues([[e, Date.now()]]); else sh.deleteRow(ex.row); }
+    else if (e) sh.appendRow([mid, ch.id, me, e, Date.now()]);
+  } finally { lock.releaseLock(); }
+  bumpIds_(parts_(ch));
+  return out_({ ok: true });
+}
 function gphoto_(d, me) {
   const ss = ss_(), U = users_(ss), ch = chats_(ss, null).list.find(x => x.id === String(d.chat));
   if (!ch || !ch.photo || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nofile' });

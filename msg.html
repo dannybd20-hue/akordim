@@ -100,7 +100,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .sbtn{border:0;background:var(--or);color:#fff;border-radius:10px;padding:8px 14px;font-weight:800;font-size:14.5px}
 .sr.red{color:#dc2626;cursor:pointer}
 .m{position:relative;touch-action:pan-y}
-.m .bb{transition:transform .18s}
+.m .bb{transition:transform .18s;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .m.swp .bb{transition:none}
 .m .ri{position:absolute;top:50%;left:0;visibility:hidden;transform:translateY(-50%) scale(.6);opacity:0;width:30px;height:30px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 2px #0002;pointer-events:none}
 .q{display:block;background:#0000000d;border-inline-start:4px solid var(--or);border-radius:8px;padding:4px 8px;margin:2px 0 5px;font-size:13.5px;line-height:1.35;cursor:pointer;max-width:100%;overflow:hidden}
@@ -136,6 +136,21 @@ button{font:inherit;color:inherit;cursor:pointer}
 .viewer .ld{color:#fff;font-size:16px}
 .prev video{display:block;max-width:100%;max-height:50vh;margin:0 auto 12px;border-radius:12px;background:#000}
 .prog{height:6px;border-radius:3px;background:var(--bd);overflow:hidden;margin:8px 0}.prog i{display:block;height:100%;width:0;background:var(--or);transition:width .3s}
+.rx{display:flex;gap:2px;margin-top:-6px;margin-bottom:6px;position:relative;z-index:1}
+.m.me+.rxw,.rxw.me{justify-content:flex-end}
+.rxw{display:flex;padding:0 10px}
+.rxw.me{justify-content:flex-end}
+.rxc{display:inline-flex;align-items:center;gap:3px;background:var(--card);border:1px solid var(--bd);border-radius:99px;padding:1px 7px;font-size:14px;box-shadow:0 1px 2px #0000001a;cursor:pointer;line-height:1.5}
+.rxc.mine{border-color:var(--or);background:var(--orl)}
+.rxc b{font-size:11.5px;color:var(--mut);font-weight:600}
+.rbar{position:fixed;z-index:12;background:var(--card);border-radius:99px;box-shadow:0 6px 24px #0004;display:flex;align-items:center;padding:4px 6px;gap:2px;animation:pop .15s ease-out}
+@keyframes pop{from{transform:scale(.7);opacity:0}}
+.rbar button{border:0;background:none;font-size:24px;width:38px;height:40px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center;flex:none}
+.rbar button.on{background:var(--orl)}
+.rbar button.t{font-size:19px;color:var(--or)}
+.rbar .sep{width:1px;height:26px;background:var(--bd);margin:0 3px;flex:none}
+.rback{position:fixed;inset:0;z-index:11;background:#0002}
+.m.hl .bb{box-shadow:0 0 0 2px var(--or)}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -410,6 +425,7 @@ async function sync(full){
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
       for(const m of r.msgs)if(!L.some(x=>x.id===m.id)){L.push(m);changed=true}L.sort((a,b)=>a.t-b.t)}
+    if(CUR&&r.reacts){const k=JSON.stringify(r.reacts);if(k!==RXK[CUR]){RXK[CUR]=k;RX[CUR]=r.reacts;changed=true}}
     saveCache();
     if(VIEW==='list')drawList();
     if(VIEW==='chat'){if(!chatOf(CUR)){toast('השיחה הזו כבר לא זמינה');showList();return}
@@ -561,7 +577,7 @@ function render(keepPos){
       body=`<div class="bb">${nm}${quoteHtml(ch,m)}<div class="aud" data-a="${esc(m.id)}"><button class="pl" onclick="play('${esc(m.id)}')">${pl?IC_PAUSE:IC_PLAY}</button><div class="pr" onclick="seek(event,'${esc(m.id)}')"><i style="width:${PLAY.id===m.id?PLAY.p:0}%"></i></div><span class="ad">${dur(m.d)}</span></div>${mt}</div>`}
     else body=`<div class="bb">${nm}${quoteHtml(ch,m)}${linkify(m.x)}${mt}</div>`;
     const tap=me&&!m.pend&&ch.type==='g'?` onclick="msgInfo('${esc(m.id)}',event)"`:'';
-    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}" data-id="${esc(m.id)}"${tap}><i class="ri">↩</i>${body}</div>`;
+    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}" data-id="${esc(m.id)}"${tap}><i class="ri">↩</i>${body}</div>`+rxHtml(m,me);
     prev=m;
   }
   if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight;hydrate()}
@@ -571,6 +587,50 @@ const IC_MIC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0
 const IC_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',IC_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
 function sndIcon(){const has=$('tx').value.trim()||REC;$('snd').innerHTML=has?IC_SEND:IC_MIC;$('snd').setAttribute('aria-label',has?'שליחה':'הקלטה');$('camBtn').hidden=!!$('tx').value.trim()}
 function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();else recStart()}
+/* ---------- תגובות אימוג'י: לחיצה ארוכה על הודעה ---------- */
+const RX={},RXK={},EMO=['👍','❤️','😂','😮','😢','🙏'];
+function rxHtml(m,me){
+  const L=(RX[CUR]||[]).filter(x=>x.m===m.id);if(!L.length)return'';
+  const g={};L.forEach(x=>{(g[x.e]=g[x.e]||[]).push(x)});
+  const mineE=(L.find(x=>x.w===myId())||{}).e;
+  return `<div class="rxw ${me?'me':''}"><div class="rx">${Object.keys(g).map(e=>`<span class="rxc${e===mineE?' mine':''}" onclick="rxWho('${esc(m.id)}')">${e}${g[e].length>1?`<b>${g[e].length}</b>`:''}</span>`).join('')}</div></div>`;
+}
+function rxWho(mid){
+  const L=(RX[CUR]||[]).filter(x=>x.m===mid);if(!L.length)return;
+  const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+  d.innerHTML=`<div class="inf"><h3>תגובות</h3>${L.map(x=>`<div class="r"><span>${x.w===myId()?'את/ה':esc(x.n||x.w)}</span><span style="font-size:22px">${x.e}</span>${x.w===myId()?`<button class="lnk" style="margin:0" onclick="this.closest('.sheet').remove();react('${esc(mid)}','')">הסרה</button>`:''}</div>`).join('')}
+    <button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove()">סגירה</button></div>`;
+  document.body.append(d);
+}
+async function react(mid,e){
+  const id=CUR,me=myId(),L=RX[id]=(RX[id]||[]).filter(x=>!(x.m===mid&&x.w===me));
+  if(e)L.push({m:mid,w:me,e,n:MYNAME});render(true);try{navigator.vibrate&&navigator.vibrate(20)}catch(x){}
+  const r=await call({a:'react',chat:id,mid,e});if(!r.ok){toast(er(r));sync(true)}
+}
+function rxMenu(mEl){
+  const o=(MSGS[CUR]||[]).find(x=>x.id===mEl.dataset.id);if(!o||o.pend)return;
+  document.querySelectorAll('.rbar,.rback').forEach(x=>x.remove());mEl.classList.add('hl');
+  const mine=((RX[CUR]||[]).find(x=>x.m===o.id&&x.w===myId())||{}).e;
+  const bk=document.createElement('div');bk.className='rback';
+  const b=document.createElement('div');b.className='rbar';
+  b.innerHTML=EMO.map(e=>`<button class="${e===mine?'on':''}" data-e="${e}">${e}</button>`).join('')+`<i class="sep"></i><button class="t" data-r="1" title="השב" aria-label="השב">↩</button>`+(o.x?`<button class="t" data-c="1" title="העתקה" aria-label="העתקה">📋</button>`:'');
+  const close=()=>{b.remove();bk.remove();mEl.classList.remove('hl')};
+  const opened=Date.now();bk.onclick=()=>{if(Date.now()-opened>450)close()};
+  b.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;close();if(t.dataset.r)setReply(o);else if(t.dataset.c){try{navigator.clipboard.writeText(o.x).then(()=>toast('הועתק ✓'))}catch(x){}}else react(o.id,t.dataset.e===mine?'':t.dataset.e)};
+  document.body.append(bk,b);
+  const r=mEl.querySelector('.bb').getBoundingClientRect(),bw=b.offsetWidth,bh=b.offsetHeight;
+  let top=r.top-bh-8;if(top<70)top=Math.min(r.bottom+8,innerHeight-bh-80);
+  b.style.top=top+'px';b.style.left=Math.max(8,Math.min(innerWidth-bw-8,(mine,mEl.classList.contains('me')?r.left:r.right-bw)))+'px';
+}
+(function(){
+  const box=$('chat');let lt=null,sx=0,sy=0;
+  box.addEventListener('touchstart',e=>{const m=e.target.closest('.m[data-id]');if(!m||e.target.closest('a,.pr,.q,.rxc'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+    clearTimeout(lt);lt=setTimeout(()=>{lt=null;SWIPED=true;setTimeout(()=>SWIPED=false,400);rxMenu(m)},450)},{passive:true});
+  box.addEventListener('touchmove',e=>{if(lt&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(lt);lt=null}},{passive:true});
+  box.addEventListener('touchend',()=>{clearTimeout(lt);lt=null});
+  box.addEventListener('contextmenu',e=>{const m=e.target.closest('.m[data-id]');if(!m||e.target.closest('a'))return;e.preventDefault();rxMenu(m)});
+})();
+
 /* ---------- תשובה להודעה: מחליקים ימינה ---------- */
 let REPLY=null,SWIPED=false;
 const kindTxt=m=>m.x||KL[m.k]||'';
@@ -835,7 +895,7 @@ function getBlob(id){
   })();
 }
 function hydrate(){document.querySelectorAll('#chat img[data-f]:not([src])').forEach(im=>getBlob(im.dataset.f).then(u=>{if(u)im.src=u}))}
-function viewImg(id){const u=BURL[id];if(!u)return;const d=document.createElement('div');d.className='viewer';d.innerHTML=`<img src="${u}" alt=""><button aria-label="סגירה">✕</button>`;d.onclick=()=>d.remove();document.body.append(d)}
+function viewImg(id){if(SWIPED)return;const u=BURL[id];if(!u)return;const d=document.createElement('div');d.className='viewer';d.innerHTML=`<img src="${u}" alt=""><button aria-label="סגירה">✕</button>`;d.onclick=()=>d.remove();document.body.append(d)}
 /* ---------- סרטונים ---------- */
 const VLIMIT=20*1024*1024;
 function gotMedia(inp){const f=inp.files&&inp.files[0];if(f&&/^video\//.test(f.type)){inp.value='';gotVideo(f)}else gotImg(inp)}
@@ -876,7 +936,7 @@ async function gotVideo(f){
     d.remove();const type=(blob.type||'video/mp4').split(';')[0];const b2=type===blob.type?blob:new Blob([blob],{type});
     sendFile('vid',b2,URL.createObjectURL(b2),{w:meta.w,h:meta.h,d:Math.round(meta.d||0),tb:meta.tb},cap)};
 }
-async function playVid(id){
+async function playVid(id){if(SWIPED)return;
   const d=document.createElement('div');d.className='viewer';d.innerHTML='<div class="ld">טוען סרטון…</div><button aria-label="סגירה">✕</button>';
   d.querySelector('button').onclick=()=>d.remove();document.body.append(d);
   const u=await getBlob(id);if(!d.isConnected)return;
