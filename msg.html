@@ -930,6 +930,14 @@ function chatNotif(){
 }
 function chatPref(k,v){try{const P=JSON.parse(NATIVE.getChatPrefs(CUR)||'{}');P[k]=v;NATIVE.setChatPrefs(CUR,JSON.stringify(P))}catch(e){}}
 window.onAkordimSound=(chat,name)=>{if(chat===CUR&&$('ntSnd'))$('ntSnd').textContent=name||'ברירת המחדל';toast('הצליל נשמר ✓')};
+async function pushTest(){
+  toast('יוצאים עכשיו מהאפליקציה (מסך הבית). ההתראה תגיע בעוד כ-7 שניות');
+  const r=await call({a:'push_test',delay:1});
+  let t;if(!r.ok)t=r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט':er(r);
+  else if(!r.res||!r.res.length)t='❌ המכשיר הזה לא רשום להתראות';
+  else t=r.res.map(x=>(x.k==='app'?'📱 אפליקציה':'🌐 דפדפן')+': '+(x.c===200||x.c===201?'נשלח ✓':'שגיאה '+x.c+' '+(x.m||'').slice(0,90))).join(' · ');
+  lp('msg_ptres',t);if($('ptRes'))$('ptRes').textContent=t;
+}
 async function chatMute(on){
   const id=CUR;if(on)MUTE.add(id);else MUTE.delete(id);lp('msg_mute',JSON.stringify([...MUTE]));appMuteSync();
   const r=await call({a:'mute',chat:id,on:on?1:0});
@@ -1079,6 +1087,7 @@ async function drawSettings(){
     :pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
     ${!NATIVE&&isAndroid?`<a class="sr" href="${APK_URL}" style="text-decoration:none;color:inherit"><span class="l">📥 אפליקציה לאנדרואיד<small>התקנת APK: התראות שקופצות במסך מלא כמו שיחה נכנסת</small></span></a>`:''}
     </div><div class="card"><h5>גודל כתב</h5><div class="tzr">${TZ.map(z=>`<button class="${(+PREF.tz||1)===z[1]?'tzon':''}" style="font-size:${15*z[1]}px" onclick="setTz(${z[1]})">${z[0]}</button>`).join('')}</div></div><div class="card"><h5>בתוך האפליקציה</h5>
+    <div class="sr" onclick="pushTest()" style="cursor:pointer"><span class="l">🧪 שליחת התראת בדיקה<small id="ptRes">${esc(lg('msg_ptres')||'לוחצים, יוצאים מהאפליקציה, ותוך כ-7 שניות קופצת התראה')}</small></span></div>
     ${swRow('💬 באנר בתוך האפליקציה','כשמגיעה הודעה בשיחה אחרת',PREF.banner,"setPref('banner',this.checked)")}
     ${swRow('🔊 צליל','',PREF.sound,"setPref('sound',this.checked)")}
     ${swRow('📳 רטט','',PREF.vib,"setPref('vib',this.checked)")}</div>

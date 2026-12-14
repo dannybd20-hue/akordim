@@ -144,6 +144,7 @@ function route_(d) {
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
   if (d.a === 'mute') return mute_(d, me);
+  if (d.a === 'push_test') { if (d.delay) Utilities.sleep(7000); const res = push_([me], { c: 'test', t: 'בדיקת התראה 🔔', b: 'אם רואים את זה, ההתראות עובדות ✓' }) || []; return out_({ ok: true, res }); }
   if (d.a === 'me_photo') return mePhoto_(d, me);
   if (d.a === 'uphoto') return uPhoto_(d);
   if (me !== 'a') {
@@ -408,7 +409,7 @@ function mute_(d, me) {
 }
 function push_(ids, info) {
   if (info && info.c) { const M = mutes_(); ids = ids.filter(id => (M[id] || []).indexOf(info.c) < 0); }
-  if (!ids.length) return;
+  if (!ids.length) return [];
   const sh = subs_(), v = sh.getDataRange().getValues(), reqs = [], rows = [];
   let V = null, tok = null;
   for (let i = 1; i < v.length; i++) if (ids.indexOf(String(v[i][0])) >= 0) {
@@ -425,12 +426,14 @@ function push_(ids, info) {
     }
     rows.push(i + 1);
   }
-  if (!reqs.length) return;
-  const res = UrlFetchApp.fetchAll(reqs);
+  if (!reqs.length) return [];
+  const res = UrlFetchApp.fetchAll(reqs), out = [];
+  for (let j = 0; j < res.length; j++) out.push({ k: reqs[j].url.indexOf('fcm.googleapis.com/v1') > 0 ? 'app' : 'web', c: res[j].getResponseCode(), m: res[j].getResponseCode() >= 300 ? res[j].getContentText().slice(0, 200) : '' });
   for (let j = res.length - 1; j >= 0; j--) {
     const c = res[j].getResponseCode(), isF = reqs[j].url.indexOf('fcm.googleapis') > 0;
     if (c === 404 || c === 410 || (isF && c === 400 && /UNREGISTERED|INVALID_ARGUMENT/.test(res[j].getContentText()))) sh.deleteRow(rows[j]);
   }
+  return out;
 }
 function meName_(d, me) {
   const name = cut_(d.name, 40).trim();
