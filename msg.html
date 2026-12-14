@@ -410,7 +410,7 @@ function drawList(){
   if(pushOk()&&!lg('msg_push_on')&&!lg('msg_push_hide'))h+=`<button class="inst ntf" onclick="pushToggle(true)">🔔 הפעלת התראות פוש: גם כשהאפליקציה סגורה</button>`;
   if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
   h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
-    const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'?c.last.n.split(' ')[0]+': ':''):'';
+    const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'||c.last.f==='wa'?lastWho(c.last)+': ':''):'';
     const tk=me?tickFor(c,c.last.t):'';
     return `<button class="row" onclick="openChat('${esc(c.id)}')"><div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx">
     <div class="l1"><b>${esc(c.name)}${on?'<i class="on"></i>':''}</b><small class="${c.unread?'nw':''}">${c.last?(dayName(c.last.t)==='היום'?T(c.last.t):dayName(c.last.t)):''}</small></div>
@@ -518,7 +518,7 @@ function render(keepPos){
     const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
     let tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
     if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
-    const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(m.wf||'וואטסאפ')}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
+    const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(waName(m.wf))}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
       :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
     const mt=`<span class="mt">${tk}${T(m.t)}</span>`;let body;
     if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
@@ -540,6 +540,9 @@ function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();
 /* ---------- תשובה להודעה: מחליקים שמאלה ---------- */
 let REPLY=null,SWIPED=false;
 const kindTxt=m=>m.x||(m.k==='img'?'📷 תמונה':m.k==='aud'?'🎤 הקלטה':'');
+/* הודעות שהמספר שלך שלח בוואטסאפ (הבוט) מסומנות "בוט" ולא "אני" */
+const waName=n=>(!n||n==='אני')?'בוט':n;
+const lastWho=l=>l.f==='wa'?'📲 '+waName((l.n||'').replace(/^📲\s*/,'')):(l.n||'').split(' ')[0];
 function whoName(ch,f){return f==='wa'?'📲 וואטסאפ':f===myId()?'את/ה':((ch&&ch.members.find(x=>x.e===f))||{}).n||f}
 function quoteHtml(ch,m){
   if(!m.rp)return'';const o=(MSGS[CUR]||[]).find(x=>x.id===m.rp);const f=o?o.f:m.rf,x=o?kindTxt(o):(m.rx||(m.rk==='img'?'📷 תמונה':m.rk==='aud'?'🎤 הקלטה':''));
@@ -635,7 +638,7 @@ function checkNew(){
   for(const c of fresh){
     const here=VIEW==='chat'&&CUR===c.id&&document.visibilityState==='visible';
     if(here)continue;
-    const who=c.type==='g'?c.name:c.name,txt=(c.type==='g'?c.last.n.split(' ')[0]+': ':'')+(c.last.x||(c.last.k==='img'?'📷 תמונה':'🎤 הקלטה'));
+    const who=c.type==='g'?c.name:c.name,txt=(c.type==='g'||c.last.f==='wa'?lastWho(c.last)+': ':'')+(c.last.x||(c.last.k==='img'?'📷 תמונה':'🎤 הקלטה'));
     if(document.visibilityState==='visible'){if(PREF.banner)popIn(c,who,txt);else{if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}}}
     else if(!lg('msg_push_on'))sysNotify(c,who,txt);
   }
