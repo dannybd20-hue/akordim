@@ -358,6 +358,7 @@ mark.cur{background:#fb923c}
   <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
   <div class="av" id="cAv"></div>
   <div class="nm" onclick="chatInfo()" style="cursor:pointer"><b id="cName"></b><small id="cSub"></small></div>
+  <button class="hb" id="cSum" onclick="waSumNow()" aria-label="סיכום וואטסאפ עכשיו" title="סיכום וואטסאפ עכשיו" hidden>📋</button>
   <button class="hb" onclick="srOpen()" aria-label="חיפוש בשיחה">🔍</button>
   <button class="hb" onclick="chatMenu(event)" aria-label="עוד">⋮</button>
 </header>
@@ -659,7 +660,7 @@ function openChat(id,focusTx){if(focusTx)setTimeout(()=>$('tx').focus(),300);
   SINCE=0;sync(true);loop(3000);
 }
 function head(){
-  const ch=chatOf(CUR);
+  const ch=chatOf(CUR);$('cSum').hidden=!(IS_A&&ch&&ch.wa);
   const nm=ch?ch.name:(CONTACTS.find(c=>'p:'+c.e===CUR)||{}).n||'';
   $('cName').textContent=nm;const tmp=document.createElement('div');tmp.innerHTML=ch?gAv(ch):`<div class="av">${ini(nm)}</div>`;const na=tmp.firstChild;na.id='cAv';$('cAv').replaceWith(na);gpHydrate($('cHd'));
 }
@@ -949,7 +950,7 @@ function chatInfo(){
 function chatMenu(ev){
   const ch=chatOf(CUR);if(!ch)return;
   const nt=['🔔 התראות לשיחה הזו','chatNotif()'];
-  menuOf(ev,ch.type==='g'?[nt,['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],isGA(ch)?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
+  menuOf(ev,ch.type==='g'?[IS_A&&ch.wa?['📋 סיכום וואטסאפ עכשיו','waSumNow()']:null,nt,['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],isGA(ch)?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
     :[nt,IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
 }
 /* התראות לכל שיחה: השתקה (בשרת, לכל המכשירים), ובאפליקציית האנדרואיד גם מסך מלא וצליל משלה */
@@ -977,6 +978,11 @@ async function pushTest(){
   else if(!r.res||!r.res.length)t='❌ המכשיר הזה לא רשום להתראות';
   else t=r.res.map(x=>(x.k==='app'?'📱 אפליקציה':'🌐 דפדפן')+': '+(x.c===200||x.c===201?'נשלח ✓':'שגיאה '+x.c+' '+(x.m||'').slice(0,90))).join(' · ');
   lp('msg_ptres',t);if($('ptRes'))$('ptRes').textContent=t;
+}
+async function waSumNow(){
+  const r=await call({a:'wa_sum',chat:CUR});
+  if(!r.ok){toast(r.error==='nowa'?'השיחה הזו לא מחוברת לקבוצת וואטסאפ':r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט':er(r));return}
+  toast(r.agent?'📋 ביקשתי סיכום. הוא יגיע לכאן בעוד כחצי דקה':'📋 הבקשה נשמרה, אבל הסוכן במחשב לא מחובר עכשיו. הסיכום יגיע כשהוא יעלה');
 }
 async function chatMute(on){
   const id=CUR;if(on)MUTE.add(id);else MUTE.delete(id);lp('msg_mute',JSON.stringify([...MUTE]));appMuteSync();

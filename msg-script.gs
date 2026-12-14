@@ -197,6 +197,7 @@ function sync_(d, me) {
   if (me !== 'a' && Ch.list.some(ch => ch.type === 'g' && ch.active && ch.admins.indexOf(me) >= 0))
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, p: u.photo.slice(-10) }));
   if (me === 'a') {
+    try { const WL = {}; waRows_().list.forEach(w => { if (w.target) WL[w.target] = 1; }); r.chats.forEach(c => { if (WL[c.id]) c.wa = 1; }); } catch (x) {}
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email), p: u.photo.slice(-10) }));
     r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
   }
@@ -524,11 +525,11 @@ function botQ_(q) {
 }
 function botAgent_(d) {
   if (d.a === 'bot_poll') {
-    const raw = C().get('botq'); if (!raw) return out_({ ok: true, q: [] });
+    const raw = C().get('botq'), rs = C().get('sumq'); if (!raw && !rs) return out_({ ok: true, q: [] });
     const lock = LockService.getScriptLock(); lock.waitLock(10000);
-    let L = [];
-    try { L = JSON.parse(C().get('botq') || '[]'); C().remove('botq'); } finally { lock.releaseLock(); }
-    return out_({ ok: true, q: L.filter(x => Date.now() - x.t < 3600e3) });
+    let L = [], S = [];
+    try { L = JSON.parse(C().get('botq') || '[]'); S = JSON.parse(C().get('sumq') || '[]'); C().removeAll(['botq', 'sumq']); } finally { lock.releaseLock(); }
+    return out_({ ok: true, q: L.filter(x => Date.now() - x.t < 3600e3), sum: S.filter(x => Date.now() - x.t < 3600e3) });
   }
   const text = cut_(d.text, MAX_TEXT).trim();
   if (!text) return out_({ ok: false, error: 'empty' });
@@ -655,6 +656,14 @@ function admin_(d, by) {
   try {
     const ss = ss_(), U = users_(ss), now = Date.now();
     if (d.a === 'wa_list') return waList_();
+    // סיכום עכשיו: בקשה לסוכן במחשב לסכם את קבוצות הוואטסאפ שמחוברות לשיחה הזו
+    if (d.a === 'wa_sum') {
+      const W = waRows_().list.filter(r => r.target === String(d.chat));
+      if (!W.length) return out_({ ok: false, error: 'nowa' });
+      const S = JSON.parse(C().get('sumq') || '[]'); W.forEach(r => S.push({ wa: r.id, t: Date.now() })); C().put('sumq', JSON.stringify(S.slice(-20)), 21600);   // כבר בתוך הנעילה של admin_
+      const seen = +(C().get('waSeen') || 0);
+      return out_({ ok: true, n: W.length, agent: Date.now() - seen < 180e3 });
+    }
     if (d.a === 'wa_set') return waSet_(d, ss, U);
     if (d.a === 'c_add') {
       const email = mail_(d.email), name = cut_(d.name, 40).trim();
