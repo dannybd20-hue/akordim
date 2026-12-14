@@ -164,6 +164,11 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hd.selh .hb{color:var(--tx);font-size:21px;padding:6px 7px}
 .bb.dl{font-style:italic;color:var(--mut)}
 .fwl{display:block;font-size:12.5px;color:var(--mut);font-style:italic;margin-bottom:1px}
+.srch{display:flex;align-items:center;gap:6px}
+.srch input{flex:1;min-width:0;border:0;border-bottom:2px solid var(--or);background:none;color:var(--tx);font:17px Heebo,sans-serif;padding:6px 2px;outline:0}
+.srch .sn{font-size:13px;color:var(--mut);min-width:42px;text-align:center;direction:ltr}
+mark{background:#fde047;color:inherit;border-radius:3px;padding:0 1px}
+mark.cur{background:#fb923c}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -314,7 +319,15 @@ button{font:inherit;color:inherit;cursor:pointer}
   <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
   <div class="av" id="cAv"></div>
   <div class="nm" onclick="chatInfo()" style="cursor:pointer"><b id="cName"></b><small id="cSub"></small></div>
+  <button class="hb" onclick="srOpen()" aria-label="חיפוש בשיחה">🔍</button>
   <button class="hb" onclick="chatMenu(event)" aria-label="עוד">⋮</button>
+</header>
+<header class="hd srch" id="srH" hidden>
+  <button class="bk" onclick="srClose()" aria-label="סגירת חיפוש">→</button>
+  <input id="srQ" type="search" placeholder="חיפוש בשיחה…" oninput="srRun()" onkeydown="if(event.key==='Enter'){event.preventDefault();srMove(event.shiftKey?-1:1)}">
+  <span class="sn" id="srN"></span>
+  <button class="hb" onclick="srMove(-1)" aria-label="הקודם">⌃</button>
+  <button class="hb" onclick="srMove(1)" aria-label="הבא">⌄</button>
 </header>
 <header class="hd selh" id="sel" hidden>
   <button class="bk" onclick="selClear()" aria-label="ביטול">→</button>
@@ -358,7 +371,7 @@ let ADMINPW=(sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'')||lg('ms
 let IS_A=!!ADMINPW;
 const FROM_HUB=sg('gate_msg')==='1';
 let ME={email:lg('msg_email'),token:lg('msg_token')};
-const SCREENS=['sel','sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
+const SCREENS=['srH','sel','sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
 function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));
   const f={vLogin:ME&&ME.email?'em':'nmIn',vCode:'cd',aLogin:'apw',cAdd:'adN'};for(const k in f)if(ids.includes(k))setTimeout(()=>$(f[k]).focus(),60)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
@@ -377,6 +390,9 @@ const T=t=>new Date(t).toLocaleTimeString('he-IL',{hour:'2-digit',minute:'2-digi
 function dayName(t){const d=new Date(t),n=new Date(),y=new Date(Date.now()-864e5),s=x=>x.toDateString();
   return s(d)===s(n)?'היום':s(d)===s(y)?'אתמול':d.toLocaleDateString('he-IL',Date.now()-t<6*864e5?{weekday:'long'}:{day:'numeric',month:'numeric',year:'numeric'})}
 const COLORS=['#c2410c','#0e7490','#7c3aed','#be185d','#15803d','#1d4ed8','#b45309','#9333ea'];
+const PAL=['#c2410c','#0e7490','#7c3aed','#be185d','#15803d','#1d4ed8','#b45309','#9333ea','#0f766e','#dc2626','#4d7c0f','#a21caf','#0369a1','#92400e','#db2777','#4338ca'];
+/* כל משתתף בקבוצה מקבל צבע משלו לפי הסדר שלו בקבוצה, כך שאין שני אנשים באותו צבע */
+const colorIn=(f)=>{const ch=chatOf(CUR);if(ch){const L=ch.members.map(m=>m.e).filter(e=>e!=='a').sort(),i=L.indexOf(f);if(f==='a')return PAL[PAL.length-1];if(i>=0)return PAL[i%PAL.length]}return colorOf(f)};
 const colorOf=e=>{let h=0;for(const c of String(e))h=(h*31+c.charCodeAt(0))|0;return COLORS[Math.abs(h)%COLORS.length]};
 const ini=n=>esc((n||'?').trim().charAt(0));
 
@@ -564,7 +580,7 @@ function openChat(id,focusTx){if(focusTx)setTimeout(()=>$('tx').focus(),300);
   CUR=id;VIEW='chat';const L=MSGS[id]||[];
   const ml=Math.max(0,...L.filter(mine).map(m=>m.t)),ch=chatOf(id),lastRead=ch?Date.now():0;
   UNREAD_AT=0;if(ch&&ch.unread){const ot=L.filter(m=>!mine(m)&&m.t>ml);UNREAD_AT=ot.length?ot[Math.max(0,ot.length-ch.unread)].t-1:0}
-  only('cHd','chat','bar');SEL.clear();loadHide();EDIT=null;setReply(null);mnHide();head();sub();sndIcon();if(PLAY.on){AUD.pause();PLAY={id:null,on:false,p:0}}
+  only('cHd','chat','bar');SEL.clear();SRQ='';SRL=[];loadHide();EDIT=null;setReply(null);mnHide();head();sub();sndIcon();if(PLAY.on){AUD.pause();PLAY={id:null,on:false,p:0}}
   if(L.length||ch)render();else $('chat').innerHTML='<div class="empty">טוען…</div>';
   SINCE=0;sync(true);loop(3000);
 }
@@ -591,15 +607,15 @@ function render(keepPos){
     let tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
     if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
     const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(waName(m.wf))}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
-      :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
+      :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorIn(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
     const mt=`<span class="mt">${tk}${m.ed&&!m.del?'<i style="font-style:normal">נערכה · </i>':''}${T(m.t)}</span>`;let body;
     if(HIDE.has(m.id)){prev=m;continue}
     const fwl=m.fw?'<span class="fwl">↪ הועברה</span>':'';
     if(m.del)body=`<div class="bb dl">${nm}🚫 ${me?'מחקת את ההודעה הזו':'ההודעה נמחקה'}${mt}</div>`;
     else if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
-      body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<img data-f="${esc(m.id)}" ${u?`src="${u}"`:''} style="${ar}" onclick="viewImg('${esc(m.id)}')" alt="">${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
+      body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<img data-f="${esc(m.id)}" ${u?`src="${u}"`:''} style="${ar}" onclick="viewImg('${esc(m.id)}')" alt="">${m.x?`<div class="cap">${mark(linkify(m.x))}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
     else if(m.k==='vid'){const ar=m.w&&m.h?`aspect-ratio:${m.w}/${Math.max(m.h,m.w*0.56)};`:'';
-      body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<span class="vthumb" style="${ar}${m.tb?`background-image:url(${m.tb})`:''}" onclick="playVid('${esc(m.id)}')"><i>▶</i><span>${dur(m.d)}</span></span>${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
+      body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<span class="vthumb" style="${ar}${m.tb?`background-image:url(${m.tb})`:''}" onclick="playVid('${esc(m.id)}')"><i>▶</i><span>${dur(m.d)}</span></span>${m.x?`<div class="cap">${mark(linkify(m.x))}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
     else if(m.k==='aud'){const pl=PLAY.id===m.id&&PLAY.on;
       body=`<div class="bb">${nm}${quoteHtml(ch,m)}<div class="aud" data-a="${esc(m.id)}"><button class="pl" onclick="play('${esc(m.id)}')">${pl?IC_PAUSE:IC_PLAY}</button><div class="pr" onclick="seek(event,'${esc(m.id)}')"><i style="width:${PLAY.id===m.id?PLAY.p:0}%"></i></div><span class="ad">${dur(m.d)}</span></div>${mt}</div>`}
     else body=`<div class="bb">${nm}${fwl}${quoteHtml(ch,m)}${mnHtml(ch,m)}${mt}</div>`;
@@ -614,6 +630,24 @@ const IC_MIC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0
 const IC_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',IC_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
 function sndIcon(){const has=$('tx').value.trim()||REC;$('snd').innerHTML=has?IC_SEND:IC_MIC;$('snd').setAttribute('aria-label',has?'שליחה':'הקלטה');$('camBtn').hidden=!!$('tx').value.trim()}
 function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();else recStart()}
+/* ---------- חיפוש בתוך השיחה ---------- */
+let SRQ='',SRI=-1,SRL=[];
+function srOpen(){selClear();$('cHd').hidden=true;$('srH').hidden=false;$('srQ').value='';SRQ='';$('srN').textContent='';setTimeout(()=>$('srQ').focus(),50)}
+function srClose(){SRQ='';SRL=[];SRI=-1;$('srH').hidden=true;$('cHd').hidden=false;render(true)}
+function srRun(){
+  SRQ=$('srQ').value.trim();
+  const L=(MSGS[CUR]||[]).filter(m=>!m.del&&!HIDE.has(m.id)&&m.x);
+  SRL=SRQ?L.filter(m=>m.x.toLowerCase().includes(SRQ.toLowerCase())).map(m=>m.id):[];
+  SRI=SRL.length?SRL.length-1:-1;render(true);srShow();
+}
+function srMove(d){if(!SRL.length)return;SRI=(SRI+d+SRL.length)%SRL.length;srShow()}
+function srShow(){
+  $('srN').textContent=SRQ?(SRL.length?`${SRI+1}/${SRL.length}`:'0'):'';
+  document.querySelectorAll('#chat mark.cur').forEach(x=>x.classList.remove('cur'));
+  if(SRI<0)return;const e=document.querySelector(`#chat .m[data-id="${CSS.escape(SRL[SRI])}"]`);if(!e)return;
+  e.querySelectorAll('mark').forEach(x=>x.classList.add('cur'));e.scrollIntoView({block:'center',behavior:'smooth'});
+}
+
 /* ---------- בחירת הודעות (לחיצה ארוכה): תשובה, מי ראה, עריכה, מחיקה, העתקה, העברה ---------- */
 const SEL=new Set();let HIDE=new Set();
 const hideKey=()=>'msg_hide_'+myId();
@@ -626,7 +660,7 @@ function selUi(){
   if(VIEW!=='chat')return;
   if(!SEL.size){$('sel').hidden=true;$('cHd').hidden=false;document.querySelectorAll('.rbar,.rback').forEach(x=>x.remove());return}
   const L=selMsgs(),one=L.length===1?L[0]:null,canDelAll=L.every(m=>(mine(m)||IS_A)&&!m.del);
-  $('cHd').hidden=true;$('sel').hidden=false;$('selN').textContent=SEL.size;
+  $('cHd').hidden=true;$('srH').hidden=true;SRQ='';$('sel').hidden=false;$('selN').textContent=SEL.size;
   $('sR').hidden=!(one&&!one.del);$('sI').hidden=!(one&&mine(one)&&!one.del);$('sE').hidden=!(one&&mine2(one)&&!one.del);
   $('sC').hidden=!L.some(m=>m.x&&!m.del);$('sF').hidden=!L.some(m=>!m.del);$('sD').hidden=false;
 }
@@ -682,7 +716,12 @@ async function saveEdit(){
 }
 
 /* ---------- תיוג בקבוצה: מקלידים @ ובוחרים משתתף ---------- */
-function mnHtml(ch,m){
+function mark(h){
+  if(!SRQ)return h;const q=esc(SRQ).replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),re=new RegExp(q,'gi');
+  return h.split(/(<[^>]+>)/).map(p=>p.startsWith('<')?p:p.replace(re,x=>`<mark>${x}</mark>`)).join('');
+}
+function mnHtml(ch,m){return mark(mnHtml0(ch,m))}
+function mnHtml0(ch,m){
   let h=linkify(m.x);if(ch.type!=='g'||!m.x||m.x.indexOf('@')<0)return h;
   const L=ch.members.filter(x=>x.n).sort((a,b)=>b.n.length-a.n.length);
   for(const p of L){const tag='@'+esc(p.n);if(h.indexOf(tag)<0)continue;
@@ -761,14 +800,14 @@ const lastWho=l=>l.f==='wa'?'📲 '+waName((l.n||'').replace(/^📲\s*/,'')):(l.
 function whoName(ch,f){return f==='wa'?'📲 וואטסאפ':f===myId()?'את/ה':((ch&&ch.members.find(x=>x.e===f))||{}).n||f}
 function quoteHtml(ch,m){
   if(!m.rp)return'';const o=(MSGS[CUR]||[]).find(x=>x.id===m.rp);const f=o?o.f:m.rf,x=o?kindTxt(o):(m.rx||KL[m.rk]||'');
-  return `<span class="q" onclick="event.stopPropagation();jumpTo('${esc(m.rp)}')"><b style="color:${f===myId()?'var(--or)':colorOf(f)}">${esc(whoName(ch,f))}</b><span>${esc(x)}</span></span>`;
+  return `<span class="q" onclick="event.stopPropagation();jumpTo('${esc(m.rp)}')"><b style="color:${f===myId()?'var(--or)':colorIn(f)}">${esc(whoName(ch,f))}</b><span>${esc(x)}</span></span>`;
 }
 function jumpTo(id){const e=document.querySelector(`#chat .m[data-id="${CSS.escape(id)}"]`);if(!e){toast('ההודעה המקורית כבר לא מוצגת');return}
   e.scrollIntoView({block:'center',behavior:'smooth'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash')}
 function setReply(m){
   if(m&&EDIT){EDIT=null;$('tx').value=''}
   REPLY=m;$('rpBar').hidden=!m;
-  if(m){const ch=chatOf(CUR);$('rpQ').innerHTML=`<b style="color:${mine(m)?'var(--or)':colorOf(m.f)}">${esc(whoName(ch,m.f))}</b><span>${esc(kindTxt(m))}</span>`;$('tx').focus();try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
+  if(m){const ch=chatOf(CUR);$('rpQ').innerHTML=`<b style="color:${mine(m)?'var(--or)':colorIn(m.f)}">${esc(whoName(ch,m.f))}</b><span>${esc(kindTxt(m))}</span>`;$('tx').focus();try{navigator.vibrate&&navigator.vibrate(25)}catch(e){}}
 }
 const replyFields=()=>REPLY?{rp:REPLY.id,rx:(REPLY.x||'').slice(0,120),rf:REPLY.f,rk:REPLY.k||''}:{};
 (function(){
@@ -828,7 +867,7 @@ function chatInfo(){
 }
 function chatMenu(ev){
   const ch=chatOf(CUR);if(!ch)return;
-  menuOf(ev,ch.type==='g'?[['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
+  menuOf(ev,ch.type==='g'?[['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
     :[IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
 }
 function menuOf(ev,items){
