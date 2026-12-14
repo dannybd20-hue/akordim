@@ -1,16 +1,30 @@
 {
+  "id": "msg-app",
   "name": "הודעות",
   "short_name": "הודעות",
   "lang": "he",
   "dir": "rtl",
   "start_url": "msg.html",
-  "scope": "./",
+  "scope": "msg",
   "display": "standalone",
   "background_color": "#f3ece3",
   "theme_color": "#ffffff",
   "icons": [
-    {"src": "icons/msg-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "icons/msg-512.png", "sizes": "512x512", "type": "image/png"},
-    {"src": "icons/msg-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+    {
+      "src": "icons/msg-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/msg-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/msg-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
   ]
 }
