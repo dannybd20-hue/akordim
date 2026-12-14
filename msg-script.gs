@@ -76,7 +76,8 @@ function msgs_(ss) {
     if (chat.indexOf(':') < 0) { if (f === 'u') f = chat; chat = 'p:' + chat; }
     const m = { id: String(v[i][0]), c: chat, f, x: String(v[i][3]), t: +v[i][4] };
     const k = String(v[i][5] || '');
-    if (k) { m.k = k; m.fid = String(v[i][6] || ''); try { Object.assign(m, JSON.parse(v[i][7] || '{}')); } catch (x) {} }
+    if (k) { m.k = k; m.fid = String(v[i][6] || ''); }
+    if (v[i][7]) { try { Object.assign(m, JSON.parse(v[i][7])); } catch (x) {} }
     r.push(m);
   }
   return r;
@@ -195,11 +196,12 @@ function send_(d, me) {
     if (kind === 'aud') meta.d = Math.min(3600, Math.round(+d.d || 0));
     if (kind === 'img') { meta.w = Math.round(+d.w || 0); meta.h = Math.round(+d.h || 0); }
   }
-  ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, kind ? JSON.stringify(meta) : '']);
+  if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120), rk: cut_(d.rk, 5) });
+  ss.getSheetByName('msgs').appendRow([id, ch.id, me, "'" + text, t, kind, fid, Object.keys(meta).length ? JSON.stringify(meta) : '']);
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
   try { push_(parts_(ch).filter(p => p !== me)); } catch (x) {}
-  return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, kind ? Object.assign({ k: kind }, meta) : {}) });
+  return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
 
 function file_(d, me) {
