@@ -33,7 +33,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .hd .nm small{display:block;font-size:12.5px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .hb{border:0;background:none;font-size:22px;padding:6px 8px;color:var(--mut)}
 /* גוף השיחה: בז' חם עם סמל איחוד הצלה עדין ברקע */
-.chat{flex:1;min-height:0;overflow-y:auto;padding:10px 10px 6px;background:var(--pat) 0 0/200px 180px repeat,var(--bg);overscroll-behavior:contain}
+.chat{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-x:clip;padding:10px 10px 6px;background:var(--pat) 0 0/200px 180px repeat,var(--bg);overscroll-behavior:contain}
 .day{display:table;margin:12px auto;background:var(--chip);border-radius:10px;padding:5px 14px;font-size:13.5px;color:var(--mut);box-shadow:0 1px 1px #0000001a}
 .unr{display:table;margin:10px auto;background:var(--chip);border-radius:99px;padding:6px 18px;font-size:14px;box-shadow:0 1px 1px #0000001a}
 .sys{display:table;margin:10px auto;background:#fff7d6;color:#54656f;border-radius:10px;padding:6px 14px;font-size:13px;text-align:center;max-width:85%}
@@ -102,7 +102,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .m{position:relative;touch-action:pan-y}
 .m .bb{transition:transform .18s}
 .m.swp .bb{transition:none}
-.m .ri{position:absolute;top:50%;left:-34px;transform:translateY(-50%) scale(.6);opacity:0;width:30px;height:30px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 2px #0002;pointer-events:none}
+.m .ri{position:absolute;top:50%;left:0;visibility:hidden;transform:translateY(-50%) scale(.6);opacity:0;width:30px;height:30px;border-radius:50%;background:var(--chip);display:flex;align-items:center;justify-content:center;font-size:16px;box-shadow:0 1px 2px #0002;pointer-events:none}
 .q{display:block;background:#0000000d;border-inline-start:4px solid var(--or);border-radius:8px;padding:4px 8px;margin:2px 0 5px;font-size:13.5px;line-height:1.35;cursor:pointer;max-width:100%;overflow:hidden}
 .q b{display:block;font-size:13px}
 .q span{display:block;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -552,8 +552,8 @@ const replyFields=()=>REPLY?{rp:REPLY.id,rx:(REPLY.x||'').slice(0,120),rf:REPLY.
     if(st.lock!=='x')return;st.dx=Math.max(-90,Math.min(0,dx));st.m.classList.add('swp');
     st.m.querySelector('.bb').style.transform=`translateX(${st.dx}px)`;
     const ri=st.m.querySelector('.ri');ri.style.left=(st.m.querySelector('.bb').offsetLeft+st.m.querySelector('.bb').offsetWidth+st.dx+6)+'px';
-    const k=Math.min(1,-st.dx/60);ri.style.opacity=k;ri.style.transform=`translateY(-50%) scale(${.6+.4*k})`},{passive:true});
-  const end=()=>{if(!st)return;const {m,dx}=st;st=null;m.classList.remove('swp');m.querySelector('.bb').style.transform='';const ri=m.querySelector('.ri');ri.style.opacity=0;
+    ri.style.visibility='visible';const k=Math.min(1,-st.dx/60);ri.style.opacity=k;ri.style.transform=`translateY(-50%) scale(${.6+.4*k})`},{passive:true});
+  const end=()=>{if(!st)return;const {m,dx}=st;st=null;m.classList.remove('swp');m.querySelector('.bb').style.transform='';const ri=m.querySelector('.ri');ri.style.opacity=0;ri.style.visibility='hidden';ri.style.left='';
     if(dx<=-60){SWIPED=true;setTimeout(()=>SWIPED=false,350);const o=(MSGS[CUR]||[]).find(x=>x.id===m.dataset.id);if(o&&!o.pend)setReply(o)}};
   box.addEventListener('touchend',end);box.addEventListener('touchcancel',end);
   /* במחשב: לחיצה כפולה על הודעה = תשובה */
