@@ -500,6 +500,7 @@ function drawList(){
   let h='';
   if(IS_A&&REQS.length)h+=`<div class="sec">בקשות הצטרפות (${REQS.length})</div>`+REQS.map(q=>`<div class="row"><div class="av">${ini(q.n)}</div><div class="tx"><div class="l1"><b>${esc(q.n)}</b></div><div class="l2"><span dir="ltr" style="text-align:right">${esc(q.e)}</span></div></div>
     <button class="rq ok" onclick="req('${esc(q.e)}',1)" aria-label="אישור">✓</button><button class="rq no" onclick="req('${esc(q.e)}',0)" aria-label="דחייה">✕</button></div>`).join('')+'<div class="sec">שיחות</div>';
+  if(NATIVE&&appFs()&&NATIVE.overlayAllowed&&!appOv()&&!lg('msg_ov_hide'))h+=`<button class="inst ntf" onclick="NATIVE.openOverlaySettings()">🪟 לאשר הצגה מעל אפליקציות אחרות (פעם אחת)</button>`;
   if(NATIVE&&!appFs()&&!lg('msg_fs_hide'))h+=`<button class="inst ntf" onclick="NATIVE.openFullScreenSettings()">📟 לאשר קפיצה במסך מלא (פעם אחת)</button>`;
   if(!NATIVE&&pushOk()&&!lg('msg_push_on')&&!lg('msg_push_hide'))h+=`<button class="inst ntf" onclick="pushToggle(true)">🔔 הפעלת התראות פוש: גם כשהאפליקציה סגורה</button>`;
   if(!standalone()&&!lg('msg_inst_hide'))h+=`<button class="inst" onclick="install()">📲 הוספה למסך הבית</button>`;
@@ -996,6 +997,8 @@ async function drawSettings(){
   <div class="card"><h5>התראות</h5>
     ${NATIVE?`<div class="sr" onclick="NATIVE.openNotificationSettings()" style="cursor:pointer"><span class="l">🔔 התראות באפליקציה<small>${appNotif()?'פעילות ✓ · לחיצה לשינוי צליל ורטט':'כבויות. לחיצה כדי להפעיל'}</small></span></div>
     <div class="sr" onclick="NATIVE.openFullScreenSettings()" style="cursor:pointer"><span class="l">📟 קפיצה במסך מלא<small>${appFs()?'פעיל ✓ · הודעה חדשה מדליקה את המסך כמו שיחה נכנסת':'צריך לאשר פעם אחת. לחיצה ← להפעיל את "התראות במסך מלא"'}</small></span></div>
+    <div class="sr" onclick="NATIVE.openOverlaySettings&&NATIVE.openOverlaySettings()" style="cursor:pointer"><span class="l">🪟 הצגה מעל אפליקציות אחרות<small>${appOv()?'פעיל ✓ · המסך הכתום קופץ גם כשמשתמשים בטלפון':'לחיצה ← להפעיל "הצגה מעל אפליקציות אחרות"'}</small></span></div>
+    ${NATIVE.versionCode?`<div class="sr" onclick="UPD_SHOWN=false;lp('msg_upd_dis',null);appUpdCheck().then(()=>{if(!UPD_SHOWN)toast('יש לך את הגרסה האחרונה ✓')})" style="cursor:pointer"><span class="l">🔄 בדיקת עדכון<small>גרסה ${NATIVE.versionCode()}</small></span></div>`:''}
     ${swRow('📟 מסך מלא לכל הודעה','כבוי: רק באנר רגיל עם צליל',NATIVE.fsPref?NATIVE.fsPref():true,'NATIVE.setFsPref(this.checked)')}`
     :pushOk()?swRow('🔔 התראות פוש','קופץ בטלפון גם כשהאפליקציה סגורה, ואפשר לענות ישר מההתראה',!!lg('msg_push_on'),'pushToggle(this.checked)'):`<div class="sr"><span class="l">🔔 התראות פוש<small>${/iPhone|iPad/.test(navigator.userAgent)?'באייפון: קודם מוסיפים למסך הבית ופותחים משם':'הדפדפן הזה לא תומך בפוש'}</small></span></div>`}
     ${!NATIVE&&isAndroid?`<a class="sr" href="${APK_URL}" style="text-decoration:none;color:inherit"><span class="l">📥 אפליקציה לאנדרואיד<small>התקנת APK: התראות שקופצות במסך מלא כמו שיחה נכנסת</small></span></a>`:''}
@@ -1217,6 +1220,34 @@ async function appReg(tk){
 window.onAkordimToken=tk=>{if(IS_A||(ME.email&&ME.token))appReg(tk)};
 window.onAkordimResume=()=>{if(VIEW==='set')drawSettings();else if(VIEW==='list'&&typeof drawList==='function')drawList()};
 window.onAkordimOpen=id=>{if(id&&(IS_A||ME.token))openChat(id)};
+function appOv(){try{return NATIVE.overlayAllowed()}catch(e){return false}}
+/* עדכון עצמי של האפליקציה (כמו ביט"ר): בודק ב-GitHub אם יש גרסה חדשה, מוריד ופותח את חלון ההתקנה */
+let UPD_SHOWN=false;
+async function appUpdCheck(){
+  if(!NATIVE||!NATIVE.installUpdate||UPD_SHOWN)return;
+  try{
+    const cur=+NATIVE.versionCode()||0;
+    const r=await fetch('https://api.github.com/repos/dannybd20-hue/akordim/releases/latest',{cache:'no-store'}).then(r=>r.json());
+    const v=+((/msg-apk-(\d+)/.exec(r.tag_name||'')||[])[1]||0),a=(r.assets||[]).find(x=>/\.apk$/.test(x.name));
+    const dis=JSON.parse(lg('msg_upd_dis')||'{}');
+    if(v>cur&&a&&!(dis.v===v&&Date.now()-dis.t<12*3600e3))appUpdShow(v,a.browser_download_url);
+  }catch(e){}
+}
+function appUpdShow(v,url){
+  UPD_SHOWN=true;
+  const d=document.createElement('div');d.id='appupd';
+  d.style.cssText='position:fixed;inset:0;z-index:100000;background:linear-gradient(#f08a47,#c2551b);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:28px;text-align:center;direction:rtl;font-family:Heebo,sans-serif';
+  d.innerHTML='<img src="icons/msg-192.png" style="width:96px;height:96px;border-radius:22px" alt=""><div style="font-size:30px;font-weight:800">הודעות</div><div id="updT" style="font-size:18px;line-height:1.5">יש גרסה חדשה של האפליקציה. מומלץ לעדכן.</div><button id="updB" style="width:100%;max-width:420px;padding:16px;font:700 19px Heebo,sans-serif;border:0;border-radius:14px;background:#fff;color:#c2551b">הורדה והתקנה</button><button id="updL" style="background:none;border:0;color:#ffe3cf;font:16px Heebo,sans-serif;padding:10px">אחר כך</button>';
+  document.body.append(d);
+  $('updL').onclick=()=>{lp('msg_upd_dis',JSON.stringify({v,t:Date.now()}));d.remove();UPD_SHOWN=false};
+  $('updB').onclick=()=>{const b=$('updB');b.disabled=true;b.textContent='מוריד...';
+    const r=NATIVE.installUpdate(url);
+    if(r==='need_permission'){b.disabled=false;b.textContent='הורדה והתקנה';$('updT').textContent='כדי לעדכן צריך לאשר "התקנה מהאפליקציה הזו" בהגדרות שנפתחו. אחרי האישור חוזרים ולוחצים שוב.'}};
+}
+window.onAkordimUpdate=st=>{const b=$('updB'),t=$('updT');if(!b)return;b.disabled=false;b.textContent='הורדה והתקנה';
+  t.textContent=st==='ok'?'מאשרים את העדכון בחלון שנפתח. אחרי ההתקנה פותחים שוב את האפליקציה.':'ההורדה לא הצליחה. אפשר לנסות שוב, או להוריד מהקישור באתר.'};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')appUpdCheck()});
+setTimeout(appUpdCheck,4000);
 function appFs(){try{return NATIVE.fullScreenAllowed()}catch(e){return false}}
 function appNotif(){try{return NATIVE.notificationsAllowed()}catch(e){return true}}
 const standalone=()=>NATIVE?true:matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;

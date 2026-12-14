@@ -70,6 +70,15 @@ class FcmService : FirebaseMessagingService() {
                 NotificationManagerCompat.from(c).notify(nid, b.build())
             } catch (_: SecurityException) {
             }
+            // עם הרשאת "הצגה מעל אפליקציות אחרות" המסך הכתום קופץ גם כשמשתמשים בטלפון באפליקציה אחרת
+            if (fs && android.provider.Settings.canDrawOverlays(c)) {
+                try {
+                    c.startActivity(Intent(c, IncomingActivity::class.java)
+                        .putExtra("chat", chat).putExtra("title", title).putExtra("body", body).putExtra("nid", nid)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 }

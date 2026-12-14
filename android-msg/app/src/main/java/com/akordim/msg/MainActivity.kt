@@ -194,6 +194,50 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun openNotificationSettings() = runOnUiThread { openNotif() }
 
+        @JavascriptInterface fun overlayAllowed(): Boolean = Settings.canDrawOverlays(this@MainActivity)
+
+        @JavascriptInterface fun openOverlaySettings() = runOnUiThread {
+            try { startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))) } catch (_: Exception) { openNotif() }
+        }
+
+        @JavascriptInterface fun versionCode(): Int = try {
+            val pi = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode.toInt() else @Suppress("DEPRECATION") pi.versionCode
+        } catch (_: Exception) { 0 }
+
+        // עדכון עצמי כמו ביט"ר: מוריד את הגרסה החדשה ופותח את חלון ההתקנה של אנדרואיד
+        @JavascriptInterface fun installUpdate(url: String): String {
+            if (!packageManager.canRequestPackageInstalls()) {
+                runOnUiThread {
+                    try { startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName"))) } catch (_: Exception) {}
+                }
+                return "need_permission"
+            }
+            Thread {
+                try {
+                    val out = java.io.File(cacheDir, "update.apk")
+                    var u = java.net.URL(url)
+                    var h = u.openConnection() as java.net.HttpURLConnection
+                    var hops = 0
+                    while (h.responseCode in 300..399 && hops++ < 5) {
+                        u = java.net.URL(u, h.getHeaderField("Location")); h.disconnect()
+                        h = u.openConnection() as java.net.HttpURLConnection
+                    }
+                    if (h.responseCode != 200) throw Exception("http " + h.responseCode)
+                    h.inputStream.use { inp -> java.io.FileOutputStream(out).use { inp.copyTo(it) } }
+                    val uri = androidx.core.content.FileProvider.getUriForFile(this@MainActivity, "$packageName.fileprovider", out)
+                    runOnUiThread {
+                        startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK))
+                        js("window.onAkordimUpdate&&onAkordimUpdate('ok')")
+                    }
+                } catch (e: Exception) {
+                    runOnUiThread { js("window.onAkordimUpdate&&onAkordimUpdate(" + JSONObject.quote("err:" + e.message) + ")") }
+                }
+            }.start()
+            return "started"
+        }
+
         @JavascriptInterface fun version(): String = try { packageManager.getPackageInfo(packageName, 0).versionName ?: "" } catch (_: Exception) { "" }
     }
 
