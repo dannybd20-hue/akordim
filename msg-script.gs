@@ -59,7 +59,7 @@ function chats_(ss, U) {
   for (let i = 1; i < v.length; i++) {
     const r = v[i]; let reads = {};
     try { reads = JSON.parse(r[6] || '{}'); } catch (x) {}
-    list.push({ row: i + 1, id: String(r[0]), type: String(r[1]), name: String(r[2] || ''), members: String(r[3] || '').split(',').filter(Boolean), created: +r[4] || 0, active: isTrue_(r[5]), reads, desc: String(r[7] || ''), photo: String(r[8] || '') });
+    list.push({ row: i + 1, id: String(r[0]), type: String(r[1]), name: String(r[2] || ''), members: String(r[3] || '').split(',').filter(Boolean), created: +r[4] || 0, active: isTrue_(r[5]), reads, desc: String(r[7] || ''), photo: String(r[8] || ''), admins: String(r[9] || '').split(',').filter(Boolean) });
   }
   if (U) U.list.forEach(u => {
     if (!list.some(c => c.id === 'p:' + u.email)) {
@@ -146,8 +146,15 @@ function route_(d) {
   if (d.a === 'mute') return mute_(d, me);
   if (d.a === 'me_photo') return mePhoto_(d, me);
   if (d.a === 'uphoto') return uPhoto_(d);
-  if (me !== 'a') return out_({ ok: false, error: 'admin' });
-  return admin_(d);
+  if (me !== 'a') {
+    // מנהל קבוצה: יכול לערוך את הקבוצה שלו (שם, תיאור, תמונה, משתתפים)
+    if (d.a === 'g_edit' || d.a === 'g_photo') {
+      const ch = chats_(ss_(), null).list.find(x => x.id === String(d.chat) && x.type === 'g' && x.active);
+      if (ch && ch.admins.indexOf(me) >= 0 && ch.members.indexOf(me) >= 0) return admin_(d, me);
+    }
+    return out_({ ok: false, error: 'admin' });
+  }
+  return admin_(d, 'a');
 }
 function seenMap_(ids) { const o = {}; (ids || []).slice(0, 50).forEach(id => o[id] = seen_(id === 'a' ? 'a' : mail_(id))); return o; }
 
@@ -174,7 +181,7 @@ function sync_(d, me) {
       at: ms.some(m => m.f !== me && m.t > (ch.reads[me] || 0) && m.mn && m.mn.indexOf(me) >= 0) };
     o.reads = ch.reads;
     if (ch.type === 'p') { o.peer = others[0]; o.ppv = pvOf(others[0] || ''); }
-    else { o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
+    else { o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; o.admins = ch.admins; }
     return o;
   });
   const r = { ok: true, now, me, myName: name(me), myPhoto: pvOf(me), chats };
@@ -186,6 +193,8 @@ function sync_(d, me) {
       r.reacts = reacts_(ss).filter(x => x.c === ch.id).map(x => ({ m: x.m, w: x.w, e: x.e, n: name(x.w) }));
     }
   }
+  if (me !== 'a' && Ch.list.some(ch => ch.type === 'g' && ch.active && ch.admins.indexOf(me) >= 0))
+    r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, p: u.photo.slice(-10) }));
   if (me === 'a') {
     r.contacts = U.list.filter(u => u.active).map(u => ({ e: u.email, n: u.name, seen: seen_(u.email), p: u.photo.slice(-10) }));
     r.requests = U.list.filter(u => u.pending).map(u => ({ e: u.email, n: u.name, t: u.added }));
@@ -629,7 +638,8 @@ function login_(d) {
   } finally { lock.releaseLock(); }
 }
 
-function admin_(d) {
+function admin_(d, by) {
+  by = by || 'a';
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const ss = ss_(), U = users_(ss), now = Date.now();
@@ -683,7 +693,7 @@ function admin_(d) {
       const name = cut_(d.name, 50).trim(), mem = clean(d.members);
       if (!name) return out_({ ok: false, error: 'noname' });
       const id = 'g:' + now.toString(36) + Math.random().toString(36).slice(2, 5);
-      Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}', cut_(d.desc, 500).trim(), '']);
+      Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}', cut_(d.desc, 500).trim(), '', (d.admins || []).map(mail_).filter(e => mem.indexOf(e) >= 0).join(',')]);
       bumpIds_(['a'].concat(mem));
       let wa = ''; try { wa = waAutoLink_(id, name); } catch (x) {}
       return out_({ ok: true, chat: id, wa });
@@ -692,7 +702,10 @@ function admin_(d) {
     if (!ch) return out_({ ok: false, error: 'nochat' });
     if (d.a === 'g_edit') {
       const name = cut_(d.name, 50).trim() || ch.name, mem = clean(d.members);
+      if (by !== 'a' && mem.indexOf(by) < 0) mem.push(by);   // מנהל קבוצה לא מוציא את עצמו בטעות
       Ch.sh.getRange(ch.row, 3, 1, 2).setValues([[name, mem.join(',')]]);
+      const adm = (by === 'a' && Array.isArray(d.admins) ? d.admins.map(mail_) : ch.admins).filter(e => mem.indexOf(e) >= 0);
+      Ch.sh.getRange(ch.row, 10).setValue(adm.join(','));
       if (d.desc != null) Ch.sh.getRange(ch.row, 8).setValue(cut_(d.desc, 500).trim());
       bumpIds_(['a'].concat(mem, ch.members));
       let wa = ''; if (name !== ch.name) try { wa = waAutoLink_(ch.id, name); } catch (x) {}

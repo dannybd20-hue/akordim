@@ -169,6 +169,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .srch input{flex:1;min-width:0;border:0;border-bottom:2px solid var(--or);background:none;color:var(--tx);font:17px Heebo,sans-serif;padding:6px 2px;outline:0}
 .srch .sn{font-size:13px;color:var(--mut);min-width:42px;text-align:center;direction:ltr}
 mark{background:#fde047;color:inherit;border-radius:3px;padding:0 1px}
+.admc{flex:none;font-size:12.5px;font-weight:700;border:1.5px solid var(--bd);border-radius:14px;padding:3px 9px;margin-inline-end:6px;color:var(--mut);cursor:pointer}.admc.on2{border-color:#eab308;color:#a16207;background:#fef9c3}
 .hb.nwb{width:auto;padding:0 14px;font:700 15px Heebo,sans-serif;color:#fff;background:var(--or);border-radius:20px;height:38px;white-space:nowrap}
 @media (min-width:760px){#fab{display:none!important}}
 .av.ph{background-size:cover;background-position:center;color:transparent}.av.big2{width:64px;height:64px;font-size:22px}.camb{position:absolute;bottom:-2px;left:-4px;background:var(--card);border-radius:50%;font-size:15px;padding:2px;box-shadow:0 1px 3px #0003}
@@ -563,9 +564,11 @@ async function addContact(){
 
 /* ---------- קבוצה: יצירה ועריכה ---------- */
 let G={edit:null,sel:new Set(),name:''};
+const isGA=ch=>IS_A||!!(ch&&ch.type==='g'&&(ch.admins||[]).includes(myId()));
+function gAdm(e,ev){ev.stopPropagation();if(!G.sel.has(e))G.sel.add(e);G.adm.has(e)?G.adm.delete(e):G.adm.add(e);const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}
 function openGroup(editId){
   const ch=editId&&chatOf(editId);stop();
-  G={edit:editId||null,sel:new Set(ch?ch.members.map(m=>m.e).filter(e=>e!=='a'):[]),name:ch?ch.name:'',desc:ch?ch.desc||'':'',pic:null,picUrl:'',rmPic:false,ch};
+  G={edit:editId||null,sel:new Set(ch?ch.members.map(m=>m.e).filter(e=>e!=='a'):[]),name:ch?ch.name:'',desc:ch?ch.desc||'':'',pic:null,picUrl:'',rmPic:false,ch,adm:new Set(ch?ch.admins||[]:[])};
   VIEW='group';only('gHd','gForm','gOk');$('gTitle').textContent=ch?'עריכת קבוצה':'קבוצה חדשה';drawGroup();
   if(!ch)setTimeout(()=>$('gN').focus(),60);
 }
@@ -577,17 +580,18 @@ function drawGroup(){
   $('gForm').innerHTML=`<div class="gname"><label class="gpic" title="תמונת הקבוצה">${av}<i>📷</i><input type="file" accept="image/*" hidden onchange="gPic(this)"></label><input id="gN" maxlength="50" placeholder="שם הקבוצה" value="${esc(G.name)}" oninput="G.name=this.value"></div>
   ${(G.picUrl||(!G.rmPic&&G.ch&&G.ch.pv))?`<button class="lnk" style="margin:0 16px" onclick="G.pic=null;G.picUrl='';G.rmPic=true;drawGroup()">הסרת התמונה</button>`:''}
   <textarea class="gdesc" id="gD" maxlength="500" placeholder="תיאור הקבוצה (לא חובה)" oninput="G.desc=this.value">${esc(G.desc)}</textarea>
-  <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')">${uAv(c.e,c.n||c.e,c.p)}<div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div><span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
+  <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')">${uAv(c.e,c.n||c.e,c.p)}<div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div>${IS_A&&G.sel.has(c.e)?`<span class="admc${G.adm.has(c.e)?' on2':''}" onclick="gAdm('${esc(c.e)}',event)">${G.adm.has(c.e)?'⭐ מנהל/ת':'☆ מנהל'}</span>`:''}<span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
     :'<div class="empty">קודם מוסיפים אנשי קשר.</div>');
 }
 async function gPic(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
   try{G.pic=await squareImg(f,384);G.picUrl=URL.createObjectURL(G.pic);G.rmPic=false;const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}catch(e){toast('לא הצלחתי לפתוח את התמונה')}}
-function gTog(e){G.sel.has(e)?G.sel.delete(e):G.sel.add(e);const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}
+function gTog(e){if(G.sel.has(e)){G.sel.delete(e);G.adm.delete(e)}else G.sel.add(e);const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}
 async function saveGroup(){if($('gD'))G.desc=$('gD').value;
   const name=(G.name||'').trim();if(!name){toast('חסר שם לקבוצה');$('gN').focus();return}
   if(!G.sel.size){toast('בוחרים לפחות משתתף אחד');return}
   $('gOk').disabled=true;
-  const r=await call(G.edit?{a:'g_edit',chat:G.edit,name,desc:G.desc||'',members:[...G.sel]}:{a:'g_new',name,desc:G.desc||'',members:[...G.sel]});
+  const adm=IS_A?{admins:[...G.adm].filter(e=>G.sel.has(e))}:{};
+  const r=await call(Object.assign(G.edit?{a:'g_edit',chat:G.edit,name,desc:G.desc||'',members:[...G.sel]}:{a:'g_new',name,desc:G.desc||'',members:[...G.sel]},adm));
   if(!r.ok){$('gOk').disabled=false;toast(er(r));return}
   const cid=G.edit||r.chat;
   if(G.pic){const p=await call({a:'g_photo',chat:cid,mime:'image/jpeg',data:await b64(G.pic)});if(p.ok&&p.pv){GPURL[cid+'_'+p.pv]=G.picUrl;cachePut('g_'+cid+'_'+p.pv,G.pic)}else if(!p.ok)toast('התמונה לא נשמרה: '+er(p))}
@@ -898,14 +902,14 @@ function chatInfo(){
   const ch=chatOf(CUR);if(!ch||ch.type!=='g')return;
   const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
   d.innerHTML=`<div class="ginfo">${gAv(ch,'big')}<h3>${esc(ch.name)}</h3><div class="cnt2">קבוצה · ${ch.members.length} משתתפים</div>
-  ${ch.desc?`<div class="ds">${linkify(ch.desc)}</div>`:''}<h4 style="margin:12px 0 4px;font-size:14px;color:var(--or)">משתתפים</h4>${ch.members.map(m=>`<div class="mrow2">${uAv(m.e,m.n,m.p,'sm')}<span>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</span></div>`).join('')}
-  ${IS_A?`<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove();openGroup(CUR)">עריכת הקבוצה</button>`:''}</div>`;
+  ${ch.desc?`<div class="ds">${linkify(ch.desc)}</div>`:''}<h4 style="margin:12px 0 4px;font-size:14px;color:var(--or)">משתתפים</h4>${ch.members.map(m=>`<div class="mrow2">${uAv(m.e,m.n,m.p,'sm')}<span>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל ראשי':(ch.admins||[]).includes(m.e)?' · ⭐ מנהל/ת קבוצה':''}</span></div>`).join('')}
+  ${isGA(ch)?`<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove();openGroup(CUR)">עריכת הקבוצה</button>`:''}</div>`;
   document.body.append(d);gpHydrate(d);
 }
 function chatMenu(ev){
   const ch=chatOf(CUR);if(!ch)return;
   const nt=['🔔 התראות לשיחה הזו','chatNotif()'];
-  menuOf(ev,ch.type==='g'?[nt,['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],IS_A?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
+  menuOf(ev,ch.type==='g'?[nt,['🔍 חיפוש בשיחה','srOpen()'],['👥 משתתפים','chatInfo()'],isGA(ch)?['✏️ עריכת קבוצה','openGroup(CUR)']:null,IS_A?['🗑️ מחיקת הקבוצה','delGroup()']:null]
     :[nt,IS_A?['✉️ הצגת המייל',`toast('${esc(ch.peer)}')`]:null,IS_A?['🚫 ביטול הגישה של '+esc(ch.name),'delContact()']:null,!IS_A?['🔒 יציאה מהמכשיר הזה','logout()']:null]);
 }
 /* התראות לכל שיחה: השתקה (בשרת, לכל המכשירים), ובאפליקציית האנדרואיד גם מסך מלא וצליל משלה */
