@@ -59,7 +59,7 @@ function chats_(ss, U) {
   for (let i = 1; i < v.length; i++) {
     const r = v[i]; let reads = {};
     try { reads = JSON.parse(r[6] || '{}'); } catch (x) {}
-    list.push({ row: i + 1, id: String(r[0]), type: String(r[1]), name: String(r[2] || ''), members: String(r[3] || '').split(',').filter(Boolean), created: +r[4] || 0, active: isTrue_(r[5]), reads });
+    list.push({ row: i + 1, id: String(r[0]), type: String(r[1]), name: String(r[2] || ''), members: String(r[3] || '').split(',').filter(Boolean), created: +r[4] || 0, active: isTrue_(r[5]), reads, desc: String(r[7] || ''), photo: String(r[8] || '') });
   }
   if (U) U.list.forEach(u => {
     if (!list.some(c => c.id === 'p:' + u.email)) {
@@ -135,6 +135,7 @@ function route_(d) {
   }
   if (d.a === 'send') return send_(d, me);
   if (d.a === 'file') return file_(d, me);
+  if (d.a === 'gphoto') return gphoto_(d, me);
   if (d.a === 'push_sub') return pushSub_(d, me, true);
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
@@ -163,7 +164,7 @@ function sync_(d, me) {
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
       last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null };
     if (ch.type === 'p') o.peer = others[0];
-    else o.reads = ch.reads;
+    else { o.reads = ch.reads; o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
     return o;
   });
   const r = { ok: true, now, me, myName: name(me), chats };
@@ -205,6 +206,12 @@ function send_(d, me) {
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
 
+function gphoto_(d, me) {
+  const ss = ss_(), U = users_(ss), ch = chats_(ss, null).list.find(x => x.id === String(d.chat));
+  if (!ch || !ch.photo || !canSee_(ch, me, U)) return out_({ ok: false, error: 'nofile' });
+  const b = DriveApp.getFileById(ch.photo).getBlob();
+  return out_({ ok: true, mime: b.getContentType(), data: Utilities.base64Encode(b.getBytes()), pv: ch.photo.slice(-10) });
+}
 function file_(d, me) {
   const ss = ss_(), U = users_(ss), m = msgs_(ss).find(x => x.id === String(d.id));
   if (!m || !m.fid) return out_({ ok: false, error: 'nofile' });
@@ -460,7 +467,7 @@ function admin_(d) {
       const name = cut_(d.name, 50).trim(), mem = clean(d.members);
       if (!name) return out_({ ok: false, error: 'noname' });
       const id = 'g:' + now.toString(36) + Math.random().toString(36).slice(2, 5);
-      Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}']);
+      Ch.sh.appendRow([id, 'g', name, mem.join(','), now, true, '{}', cut_(d.desc, 500).trim(), '']);
       bumpIds_(['a'].concat(mem));
       return out_({ ok: true, chat: id });
     }
@@ -469,8 +476,21 @@ function admin_(d) {
     if (d.a === 'g_edit') {
       const name = cut_(d.name, 50).trim() || ch.name, mem = clean(d.members);
       Ch.sh.getRange(ch.row, 3, 1, 2).setValues([[name, mem.join(',')]]);
+      if (d.desc != null) Ch.sh.getRange(ch.row, 8).setValue(cut_(d.desc, 500).trim());
       bumpIds_(['a'].concat(mem, ch.members));
       return out_({ ok: true });
+    }
+    if (d.a === 'g_photo') {
+      let fid = '';
+      if (!d.remove) {
+        const mime = String(d.mime || '').split(';')[0];
+        if (['image/jpeg', 'image/png', 'image/webp'].indexOf(mime) < 0 || !d.data || String(d.data).length > 3000000) return out_({ ok: false, error: 'file' });
+        fid = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(d.data), mime, 'group-' + ch.id.replace(/\W/g, '') + '.' + mime.split('/')[1])).getId();
+      }
+      if (ch.photo) { try { DriveApp.getFileById(ch.photo).setTrashed(true); } catch (x) {} }
+      Ch.sh.getRange(ch.row, 9).setValue(fid);
+      bumpIds_(['a'].concat(ch.members));
+      return out_({ ok: true, pv: fid ? fid.slice(-10) : '' });
     }
     if (d.a === 'g_del') {
       Ch.sh.getRange(ch.row, 6).setValue(false);

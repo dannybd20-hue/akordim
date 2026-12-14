@@ -119,6 +119,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 .wa-row select{max-width:46%;border:1.5px solid var(--bd);border-radius:10px;padding:7px 6px;font:14px Heebo,sans-serif;background:var(--card);color:var(--tx)}
 .wa-row select.on{border-color:#25a35a;color:#15803d;font-weight:700}
 .who.wa{color:#15803d}
+.av.ph{background-size:cover!important;background-position:center!important;color:transparent!important;font-size:0!important}
+.gpic{position:relative;width:64px;height:64px;flex:none;cursor:pointer}
+.gpic .av{width:64px;height:64px;font-size:26px}
+.gpic i{position:absolute;bottom:-2px;left:-2px;width:26px;height:26px;border-radius:50%;background:var(--or);color:#fff;font-style:normal;font-size:13px;display:flex;align-items:center;justify-content:center;border:2px solid var(--card)}
+.gdesc{display:block;width:calc(100% - 32px);margin:0 16px 10px;border:1.5px solid var(--bd);border-radius:12px;padding:10px 12px;font:15px/1.5 Heebo,sans-serif;background:var(--card);color:var(--tx);resize:vertical;min-height:64px}
+.gdesc:focus{outline:0;border-color:var(--or)}
+.ginfo .big{width:120px;height:120px;font-size:46px;margin:0 auto 10px}
+.ginfo h3{text-align:center;margin:0 0 4px}
+.ginfo .ds{white-space:pre-wrap;color:var(--tx);background:var(--bg);border-radius:12px;padding:10px 12px;margin:10px 0;font-size:15px;line-height:1.55}
+.ginfo .cnt2{text-align:center;color:var(--mut);font-size:14px}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -268,7 +278,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 <header class="hd" id="cHd" hidden>
   <button class="bk" onclick="showList()" aria-label="חזרה">→</button>
   <div class="av" id="cAv"></div>
-  <div class="nm" onclick="chatInfo()"><b id="cName"></b><small id="cSub"></small></div>
+  <div class="nm" onclick="chatInfo()" style="cursor:pointer"><b id="cName"></b><small id="cSub"></small></div>
   <button class="hb" onclick="chatMenu(event)" aria-label="עוד">⋮</button>
 </header>
 <main class="chat" id="chat" hidden></main>
@@ -412,11 +422,11 @@ function drawList(){
   h+=L.length?L.map(c=>{const p=c.type==='p'?c.peer:'';const on=p&&Date.now()-((CONTACTS.find(x=>x.e===p)||{}).seen||SEEN[p]||0)<90000;
     const me=c.last&&c.last.f===myId(),who=c.last?(me?'':c.type==='g'||c.last.f==='wa'?lastWho(c.last)+': ':''):'';
     const tk=me?tickFor(c,c.last.t):'';
-    return `<button class="row" onclick="openChat('${esc(c.id)}')"><div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx">
+    return `<button class="row" onclick="openChat('${esc(c.id)}')">${gAv(c)}<div class="tx">
     <div class="l1"><b>${esc(c.name)}${on?'<i class="on"></i>':''}</b><small class="${c.unread?'nw':''}">${c.last?(dayName(c.last.t)==='היום'?T(c.last.t):dayName(c.last.t)):''}</small></div>
     <div class="l2">${tk}<span>${c.last?esc(who+(c.last.x||(c.last.k==='img'?'📷 תמונה':c.last.k==='aud'?'🎤 הקלטה':''))):c.type==='g'?'<i>קבוצה חדשה</i>':''}</span>${c.unread?`<i class="cnt">${c.unread}</i>`:''}</div></div></button>`}).join('')
     :`<div class="empty">${IS_A?'עוד אין שיחות.<br>לוחצים על ＋ כדי להתחיל התכתבות חדשה.':'עוד אין הודעות.'}</div>`;
-  $('cList').innerHTML=h;
+  $('cList').innerHTML=h;gpHydrate($('cList'));
 }
 function showList(){VIEW='list';CUR=null;$('rpBar').hidden=true;REPLY=null;only('lHd','cList',...(IS_A?['fab']:[]));$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
 function listMenu(ev){menuOf(ev,[
@@ -456,25 +466,34 @@ async function addContact(){
 let G={edit:null,sel:new Set(),name:''};
 function openGroup(editId){
   const ch=editId&&chatOf(editId);stop();
-  G={edit:editId||null,sel:new Set(ch?ch.members.map(m=>m.e).filter(e=>e!=='a'):[]),name:ch?ch.name:''};
+  G={edit:editId||null,sel:new Set(ch?ch.members.map(m=>m.e).filter(e=>e!=='a'):[]),name:ch?ch.name:'',desc:ch?ch.desc||'':'',pic:null,picUrl:'',rmPic:false,ch};
   VIEW='group';only('gHd','gForm','gOk');$('gTitle').textContent=ch?'עריכת קבוצה':'קבוצה חדשה';drawGroup();
   if(!ch)setTimeout(()=>$('gN').focus(),60);
 }
 function drawGroup(){
+  setTimeout(()=>gpHydrate($('gForm')),0);
   $('gSub').textContent=G.sel.size?`נבחרו ${G.sel.size} משתתפים`:'בוחרים משתתפים';
   const C=[...CONTACTS].sort((a,b)=>(a.n||a.e).localeCompare(b.n||b.e,'he'));
-  $('gForm').innerHTML=`<div class="gname"><div class="av g">👥</div><input id="gN" maxlength="50" placeholder="שם הקבוצה" value="${esc(G.name)}" oninput="G.name=this.value"></div>
+  const av=G.picUrl?`<div class="av g ph" style="background-image:url(${G.picUrl})">👥</div>`:G.rmPic||!G.ch?'<div class="av g">👥</div>':gAv(G.ch);
+  $('gForm').innerHTML=`<div class="gname"><label class="gpic" title="תמונת הקבוצה">${av}<i>📷</i><input type="file" accept="image/*" hidden onchange="gPic(this)"></label><input id="gN" maxlength="50" placeholder="שם הקבוצה" value="${esc(G.name)}" oninput="G.name=this.value"></div>
+  ${(G.picUrl||(!G.rmPic&&G.ch&&G.ch.pv))?`<button class="lnk" style="margin:0 16px" onclick="G.pic=null;G.picUrl='';G.rmPic=true;drawGroup()">הסרת התמונה</button>`:''}
+  <textarea class="gdesc" id="gD" maxlength="500" placeholder="תיאור הקבוצה (לא חובה)" oninput="G.desc=this.value">${esc(G.desc)}</textarea>
   <div class="sec">משתתפים</div>`+(C.length?C.map(c=>`<button class="row${G.sel.has(c.e)?' sel':''}" onclick="gTog('${esc(c.e)}')"><div class="av">${ini(c.n||c.e)}</div><div class="tx"><div class="l1"><b>${esc(c.n||c.e)}</b></div></div><span class="ck">${G.sel.has(c.e)?'✓':''}</span></button>`).join('')
     :'<div class="empty">קודם מוסיפים אנשי קשר.</div>');
 }
+async function gPic(inp){const f=inp.files&&inp.files[0];inp.value='';if(!f)return;
+  try{G.pic=await squareImg(f,384);G.picUrl=URL.createObjectURL(G.pic);G.rmPic=false;const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}catch(e){toast('לא הצלחתי לפתוח את התמונה')}}
 function gTog(e){G.sel.has(e)?G.sel.delete(e):G.sel.add(e);const y=$('gForm').scrollTop;drawGroup();$('gForm').scrollTop=y}
-async function saveGroup(){
+async function saveGroup(){if($('gD'))G.desc=$('gD').value;
   const name=(G.name||'').trim();if(!name){toast('חסר שם לקבוצה');$('gN').focus();return}
   if(!G.sel.size){toast('בוחרים לפחות משתתף אחד');return}
   $('gOk').disabled=true;
-  const r=await call(G.edit?{a:'g_edit',chat:G.edit,name,members:[...G.sel]}:{a:'g_new',name,members:[...G.sel]});
+  const r=await call(G.edit?{a:'g_edit',chat:G.edit,name,desc:G.desc||'',members:[...G.sel]}:{a:'g_new',name,desc:G.desc||'',members:[...G.sel]});
+  if(!r.ok){$('gOk').disabled=false;toast(er(r));return}
+  const cid=G.edit||r.chat;
+  if(G.pic){const p=await call({a:'g_photo',chat:cid,mime:'image/jpeg',data:await b64(G.pic)});if(p.ok&&p.pv){GPURL[cid+'_'+p.pv]=G.picUrl;cachePut('g_'+cid+'_'+p.pv,G.pic)}else if(!p.ok)toast('התמונה לא נשמרה: '+er(p))}
+  else if(G.rmPic&&G.edit)await call({a:'g_photo',chat:cid,remove:1});
   $('gOk').disabled=false;
-  if(!r.ok){toast(er(r));return}
   toast(G.edit?'הקבוצה עודכנה ✓':'הקבוצה נוצרה ✓');await sync(true);openChat(G.edit||r.chat);
 }
 
@@ -499,7 +518,7 @@ function openChat(id,focusTx){if(focusTx)setTimeout(()=>$('tx').focus(),300);
 function head(){
   const ch=chatOf(CUR);
   const nm=ch?ch.name:(CONTACTS.find(c=>'p:'+c.e===CUR)||{}).n||'';
-  $('cName').textContent=nm;$('cAv').textContent=ch&&ch.type==='g'?'👥':(nm||'?').trim().charAt(0);$('cAv').className='av'+(ch&&ch.type==='g'?' g':'');
+  $('cName').textContent=nm;const tmp=document.createElement('div');tmp.innerHTML=ch?gAv(ch):`<div class="av">${ini(nm)}</div>`;const na=tmp.firstChild;na.id='cAv';$('cAv').replaceWith(na);gpHydrate($('cHd'));
 }
 function sub(){
   const ch=chatOf(CUR);if(!ch){$('cSub').textContent='';return}
@@ -603,9 +622,10 @@ function msgInfo(id,ev){
 function chatInfo(){
   const ch=chatOf(CUR);if(!ch||ch.type!=='g')return;
   const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
-  d.innerHTML=`<div><h3>👥 ${esc(ch.name)}</h3>${ch.members.map(m=>`<div>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</div>`).join('')}
+  d.innerHTML=`<div class="ginfo">${gAv(ch,'big')}<h3>${esc(ch.name)}</h3><div class="cnt2">קבוצה · ${ch.members.length} משתתפים</div>
+  ${ch.desc?`<div class="ds">${linkify(ch.desc)}</div>`:''}<h4 style="margin:12px 0 4px;font-size:14px;color:var(--or)">משתתפים</h4>${ch.members.map(m=>`<div>${m.e===myId()?'את/ה':esc(m.n)}${m.e==='a'?' · מנהל':''}</div>`).join('')}
   ${IS_A?`<button class="btn" style="margin-top:14px" onclick="this.closest('.sheet').remove();openGroup(CUR)">עריכת הקבוצה</button>`:''}</div>`;
-  document.body.append(d);
+  document.body.append(d);gpHydrate(d);
 }
 function chatMenu(ev){
   const ch=chatOf(CUR);if(!ch)return;
@@ -647,8 +667,8 @@ let POPT=0;
 function popIn(c,who,txt){
   document.querySelector('.pop')?.remove();
   const d=document.createElement('div');d.className='pop';
-  d.innerHTML=`<div class="av${c.type==='g'?' g':''}">${c.type==='g'?'👥':ini(c.name)}</div><div class="tx"><b>${esc(who)}</b><span>${esc(txt)}</span></div>`;
-  d.onclick=()=>{d.remove();openChat(c.id)};document.body.append(d);requestAnimationFrame(()=>d.classList.add('in'));
+  d.innerHTML=`${gAv(c)}<div class="tx"><b>${esc(who)}</b><span>${esc(txt)}</span></div>`;
+  d.onclick=()=>{d.remove();openChat(c.id)};document.body.append(d);gpHydrate(d);requestAnimationFrame(()=>d.classList.add('in'));
   clearTimeout(POPT);POPT=setTimeout(()=>{d.classList.remove('in');setTimeout(()=>d.remove(),300)},4500);
   if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
 }
@@ -668,6 +688,33 @@ async function askNotify(){
   toast(p==='granted'?'התראות הופעלו ✓':'ההתראות חסומות. אפשר לאשר בהגדרות האתר בדפדפן');if(VIEW==='list')drawList();
 }
 navigator.serviceWorker&&navigator.serviceWorker.addEventListener('message',e=>{if(!e.data)return;if(e.data.openChat)openChat(e.data.openChat,e.data.reply);if(e.data.sync&&TIMER)sync()});
+
+/* ---------- תמונת קבוצה ---------- */
+const GPURL={},GPLOAD={};
+function gAv(c,extra){
+  if(!c||c.type!=='g')return `<div class="av${extra?' '+extra:''}">${ini(c&&c.name)}</div>`;
+  const k=c.pv?c.id+'_'+c.pv:'',u=k&&GPURL[k];
+  return `<div class="av g${extra?' '+extra:''}${u?' ph':''}" ${k?`data-gp="${esc(c.id)}" data-pv="${esc(c.pv)}"`:''} ${u?`style="background-image:url(${u})"`:''}>👥</div>`;
+}
+function gpHydrate(root){
+  (root||document).querySelectorAll('[data-gp]:not(.ph)').forEach(el=>{const id=el.dataset.gp,pv=el.dataset.pv;
+    gpGet(id,pv).then(u=>{if(u&&el.isConnected){el.classList.add('ph');el.style.backgroundImage=`url(${u})`}})});
+}
+function gpGet(id,pv){
+  const k=id+'_'+pv;if(GPURL[k])return Promise.resolve(GPURL[k]);if(GPLOAD[k])return GPLOAD[k];
+  return GPLOAD[k]=(async()=>{
+    let b=await cacheGet('g_'+k);
+    if(!b){const r=await call({a:'gphoto',chat:id});if(!r.ok){delete GPLOAD[k];return null}
+      const bin=atob(r.data),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);b=new Blob([u8],{type:r.mime});cachePut('g_'+k,b)}
+    return GPURL[k]=URL.createObjectURL(b);
+  })();
+}
+/* חיתוך לריבוע והקטנה, כדי שהתמונה תעלה מהר */
+async function squareImg(file,size){
+  const bmp=await createImageBitmap(file),m=Math.min(bmp.width,bmp.height),cv=document.createElement('canvas');cv.width=cv.height=size;
+  cv.getContext('2d').drawImage(bmp,(bmp.width-m)/2,(bmp.height-m)/2,m,m,0,0,size,size);
+  return new Promise(ok=>cv.toBlob(ok,'image/jpeg',.85));
+}
 
 /* ---------- הגדרות ---------- */
 function openSettings(){VIEW='set';CUR=null;stop();only('sHd','sPg');drawSettings()}
