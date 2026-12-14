@@ -194,8 +194,8 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="box">
     <img src="icons/msg-192.png" alt="">
     <h1>הודעות</h1>
-    <p>נרשמים עם שם ומייל (כל מייל).<br>נשלח אליו קוד, ואחרי אישור של דני אפשר להתכתב.</p>
-    <input class="fld" id="nmIn" placeholder="שם מלא" maxlength="40" autocomplete="name">
+    <p>כבר רשום/ה? מספיק להקליד את המייל ולקבל קוד.<br>חדש/ה? שם ומייל, ואחרי אישור של דני אפשר להתכתב.</p>
+    <input class="fld" id="nmIn" placeholder="שם מלא (רק בהרשמה ראשונה)" maxlength="40" autocomplete="name">
     <input class="fld" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" onkeydown="if(event.key==='Enter')askCode()">
     <div class="err" id="emErr"></div>
     <button class="btn" id="emBtn" onclick="askCode()">שליחת קוד</button>
