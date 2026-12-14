@@ -473,16 +473,16 @@ async function sync(full){
     Object.assign(SEEN,r.seen||{});
     if(r.same){if(VIEW==='chat'){sub();render(true)}return}
     SINCE=r.now-4000;CHATS=r.chats||[];checkNew();if(r.vapid&&r.vapid!==VAPID){VAPID=r.vapid;lp('msg_vapid',VAPID)}MYNAME=r.myName||'';if(r.contacts)CONTACTS=r.contacts;REQS=r.requests||[];
-    let changed=false;
+    let changed=false,newIn=0;
     if(CUR&&r.msgs){const L=MSGS[CUR]=MSGS[CUR]||[];
       if(full){const ids=new Set(r.msgs.map(m=>m.id));for(let i=L.length-1;i>=0;i--)if(!L[i].pend&&!ids.has(L[i].id))L.splice(i,1)}
-      for(const m of r.msgs){const i=L.findIndex(x=>x.id===m.id);if(i<0){L.push(m);changed=true}else if((m.ed||0)!==(L[i].ed||0)||m.x!==L[i].x){L[i]=m;changed=true}}L.sort((a,b)=>a.t-b.t)}
+      for(const m of r.msgs){const i=L.findIndex(x=>x.id===m.id);if(i<0){L.push(m);changed=true;if(!full&&!mine(m))newIn++}else if((m.ed||0)!==(L[i].ed||0)||m.x!==L[i].x){L[i]=m;changed=true}}L.sort((a,b)=>a.t-b.t)}
     if(CUR&&r.reacts){const k=JSON.stringify(r.reacts);if(k!==RXK[CUR]){RXK[CUR]=k;RX[CUR]=r.reacts;changed=true}}
     saveCache();
     if(VIEW==='list')drawList();
     if(VIEW==='chat'){if(!chatOf(CUR)){toast('השיחה הזו כבר לא זמינה');showList();return}
       head();render(!changed);sub();
-      if(changed&&!full){const L=MSGS[CUR];if(L.length&&!mine(L[L.length-1]))try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}
+      if(newIn){{sndRecv();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}}}
     if(VIEW==='new')drawNew();
   }finally{BUSY=false}
   if(full&&VIEW==='chat'&&CUR)setTimeout(()=>sync(),50); // מיד סימון "נקרא"
@@ -849,7 +849,7 @@ async function send(){
   const id=CUR,tmp=Object.assign({id:'p'+Date.now(),f:myId(),x:text,t:Date.now(),pend:1},rf);(MSGS[id]=MSGS[id]||[]).push(tmp);UNREAD_AT=0;render();
   const r=await call(Object.assign({a:'send',chat:id,text},rf));
   MSGS[id]=MSGS[id].filter(m=>m!==tmp);
-  if(r.ok){if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}else{toast('ההודעה לא נשלחה: '+er(r));if(!t.value){t.value=text;grow()}}
+  if(r.ok){sndSent();if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}else{toast('ההודעה לא נשלחה: '+er(r));if(!t.value){t.value=text;grow()}}
   if(CUR===id)render();
 }
 /* בקבוצה: לחיצה על הודעה שלי מראה מי קרא, למי הגיעה ומי עוד לא */
@@ -931,6 +931,14 @@ function popIn(c,who,txt){
   if(PREF.sound)ding();if(PREF.vib)try{navigator.vibrate&&navigator.vibrate([80,60,80])}catch(e){}
 }
 let ACTX=null;
+/* באייפון צליל עובד רק אחרי נגיעה ראשונה במסך: מכינים את מערכת הצליל בנגיעה הראשונה */
+addEventListener('pointerdown',()=>{try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();if(ACTX.state==='suspended')ACTX.resume()}catch(e){}},{passive:true});
+function tone(notes,vol){if(!PREF.sound)return;try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();if(ACTX.state==='suspended')ACTX.resume();const t=ACTX.currentTime;
+  notes.forEach(([f1,f2,d,len,type])=>{const o=ACTX.createOscillator(),g=ACTX.createGain();o.type=type||'sine';o.frequency.setValueAtTime(f1,t+d);o.frequency.exponentialRampToValueAtTime(f2,t+d+len);
+    g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(vol,t+d+.01);g.gain.exponentialRampToValueAtTime(.001,t+d+len);o.connect(g).connect(ACTX.destination);o.start(t+d);o.stop(t+d+len+.02)})}catch(e){}}
+/* שליחה: "פופ" קצר שעולה למעלה. קבלה בשיחה הפתוחה: שני טיפות רכות */
+const sndSent=()=>tone([[520,980,0,.09,'sine']],.14);
+const sndRecv=()=>tone([[740,660,0,.07,'sine'],[990,880,.08,.09,'sine']],.11);
 function ding(){try{ACTX=ACTX||new (window.AudioContext||window.webkitAudioContext)();const t=ACTX.currentTime;
   [[880,0],[1320,.12]].forEach(([f,d])=>{const o=ACTX.createOscillator(),g=ACTX.createGain();o.frequency.value=f;o.type='sine';
     g.gain.setValueAtTime(0,t+d);g.gain.linearRampToValueAtTime(.18,t+d+.02);g.gain.exponentialRampToValueAtTime(.001,t+d+.25);o.connect(g).connect(ACTX.destination);o.start(t+d);o.stop(t+d+.3)})}catch(e){}}
@@ -1146,7 +1154,7 @@ async function sendFile(kind,blob,url,meta,cap){
   BURL[tmp.id]=url;(MSGS[id]=MSGS[id]||[]).push(tmp);UNREAD_AT=0;render();
   const r=await call(Object.assign({a:'send',chat:id,kind,mime:blob.type,data:await b64(blob),text:cap||''},meta,rf));
   MSGS[id]=MSGS[id].filter(m=>m!==tmp);
-  if(r.ok){BURL[r.msg.id]=url;cachePut(r.msg.id,blob);if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}
+  if(r.ok){sndSent();BURL[r.msg.id]=url;cachePut(r.msg.id,blob);if(!MSGS[id].some(x=>x.id===r.msg.id))MSGS[id].push(r.msg);saveCache()}
   else toast(({img:'התמונה',aud:'ההקלטה',vid:'הסרטון'})[kind]+' לא נשלח/ה: '+er(r));
   if(CUR===id)render();
 }
