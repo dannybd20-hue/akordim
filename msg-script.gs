@@ -102,6 +102,7 @@ function route_(d) {
   const c = C();
   if (d.a === 'u_code' || d.a === 'u_verify') return login_(d);
   let me;
+  if (d.waKey != null) return waAgent_(d);
   if (d.admin != null) {
     const fails = +(c.get('fails') || 0);
     if (fails >= 5) return out_({ ok: false, error: 'locked' });
@@ -160,7 +161,7 @@ function sync_(d, me) {
       members: parts_(ch).map(p => ({ e: p, n: name(p) })),
       unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
-      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: name(last.f) } : null };
+      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null };
     if (ch.type === 'p') o.peer = others[0];
     else o.reads = ch.reads;
     return o;
@@ -290,6 +291,77 @@ function vapidHeader_(endpoint, V) {
   return 'vapid t=' + unsigned + '.' + es256_(unsigned, V.d) + ', k=' + V.pub;
 }
 
+// ---------- וואטסאפ: הסוכן במחשב קורא בלבד ומעביר לכאן הודעות מקבוצות שנבחרו ----------
+function waKey_() {
+  const P = PropertiesService.getScriptProperties();
+  let k = P.getProperty('waKey');
+  if (!k) { k = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, ''); P.setProperty('waKey', k); }
+  return k;
+}
+function waSheet_() {
+  const ss = ss_();
+  let sh = ss.getSheetByName('wa');
+  if (!sh) { sh = ss.insertSheet('wa'); sh.appendRow(['waId', 'name', 'target', 'lastAt']); }
+  return sh;
+}
+function waRows_() {
+  const sh = waSheet_(), v = sh.getDataRange().getValues(), list = [];
+  for (let i = 1; i < v.length; i++) list.push({ row: i + 1, id: String(v[i][0]), name: String(v[i][1] || ''), target: String(v[i][2] || ''), lastAt: +v[i][3] || 0 });
+  return { sh, list };
+}
+function waAgent_(d) {
+  if (String(d.waKey) !== waKey_()) return out_({ ok: false, error: 'auth' });
+  C().put('waSeen', String(Date.now()), 21600);
+  const W = waRows_();
+  if (d.a === 'wa_chats') {
+    const lock = LockService.getScriptLock(); lock.waitLock(10000);
+    try {
+      (d.chats || []).slice(0, 300).forEach(c => {
+        const id = cut_(c.id, 80); if (!/@g\.us$/.test(id)) return;
+        const r = W.list.find(x => x.id === id), nm = cut_(c.name, 80);
+        if (r) { if (nm && nm !== r.name) W.sh.getRange(r.row, 2).setValue(nm); }
+        else { W.sh.appendRow([id, nm, '', 0]); W.list.push({ id, name: nm, target: '' }); }
+      });
+    } finally { lock.releaseLock(); }
+  }
+  const map = {};
+  W.list.forEach(r => { if (r.target) map[r.id] = 1; });
+  if (d.a !== 'wa_in') return out_({ ok: true, map });
+  const r = W.list.find(x => x.id === String(d.wa));
+  if (!r || !r.target) return out_({ ok: true, skip: 1, map });
+  const mid = cut_(d.mid, 120);
+  if (mid && C().get('wm_' + sha_(mid))) return out_({ ok: true, dup: 1, map });
+  const text = cut_(d.text, MAX_TEXT).trim();
+  if (!text) return out_({ ok: true, map });
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === r.target && x.active);
+  if (!ch) return out_({ ok: true, skip: 1, map });
+  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6);
+  const meta = { wf: cut_(d.sender, 60) || r.name, wg: r.name };
+  ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
+  if (mid) C().put('wm_' + sha_(mid), '1', 21600);
+  W.sh.getRange(r.row, 4).setValue(t);
+  bumpIds_(parts_(ch));
+  try { push_(parts_(ch)); } catch (x) {}
+  return out_({ ok: true, map });
+}
+function waList_() {
+  return out_({ ok: true, key: waKey_(), agentSeen: +(C().get('waSeen') || 0),
+    groups: waRows_().list.map(r => ({ id: r.id, name: r.name, target: r.target, lastAt: r.lastAt })) });
+}
+function waSet_(d, ss, U) {
+  const W = waRows_(), r = W.list.find(x => x.id === String(d.id));
+  if (!r) return out_({ ok: false, error: 'nochat' });
+  let target = cut_(d.target, 120);
+  if (target === 'mine') {
+    const Ch = chats_(ss, U), nm = '📲 ' + r.name, ex = Ch.list.find(x => x.type === 'g' && x.active && x.name === nm);
+    if (ex) target = ex.id;
+    else { target = 'g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); Ch.sh.appendRow([target, 'g', nm, '', Date.now(), true, '{}']); }
+  }
+  W.sh.getRange(r.row, 3).setValue(target);
+  bumpIds_(['a']);
+  return out_({ ok: true, target });
+}
+
 function login_(d) {
   const email = mail_(d.email), c = C();
   if (!okMail_(email)) return out_({ ok: false, error: 'email' });
@@ -338,6 +410,8 @@ function admin_(d) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try {
     const ss = ss_(), U = users_(ss), now = Date.now();
+    if (d.a === 'wa_list') return waList_();
+    if (d.a === 'wa_set') return waSet_(d, ss, U);
     if (d.a === 'c_add') {
       const email = mail_(d.email), name = cut_(d.name, 40).trim();
       if (!okMail_(email)) return out_({ ok: false, error: 'email' });

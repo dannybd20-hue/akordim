@@ -111,6 +111,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .rpb{flex:none;display:flex;align-items:center;gap:8px;background:var(--bg);padding:6px 12px 0}
 .rpb .q{flex:1;margin:0;background:var(--card);cursor:default}
 .rpb button{border:0;background:none;font-size:20px;color:var(--mut);padding:4px 8px}
+.wa-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bd)}
+.wa-row:last-child{border-bottom:0}
+.wa-row .l{flex:1;min-width:0;font-size:15px}.wa-row .l small{display:block;color:var(--mut);font-size:12px}
+.wa-row select{max-width:46%;border:1.5px solid var(--bd);border-radius:10px;padding:7px 6px;font:14px Heebo,sans-serif;background:var(--card);color:var(--tx)}
+.wa-row select.on{border-color:#25a35a;color:#15803d;font-weight:700}
+.who.wa{color:#15803d}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -510,7 +516,8 @@ function render(keepPos){
     const me=mine(m),cont=prev&&prev.f===m.f&&m.t-prev.t<120000;
     let tk=me?(m.pend?'<span>🕓</span>':tickFor(ch,m.t)):'';
     if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
-    const nm=ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
+    const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(m.wf||'וואטסאפ')}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
+      :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
     const mt=`<span class="mt">${tk}${T(m.t)}</span>`;let body;
     if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
       body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<img data-f="${esc(m.id)}" ${u?`src="${u}"`:''} style="${ar}" onclick="viewImg('${esc(m.id)}')" alt="">${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
@@ -531,7 +538,7 @@ function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();
 /* ---------- תשובה להודעה: מחליקים שמאלה ---------- */
 let REPLY=null,SWIPED=false;
 const kindTxt=m=>m.x||(m.k==='img'?'📷 תמונה':m.k==='aud'?'🎤 הקלטה':'');
-function whoName(ch,f){return f===myId()?'את/ה':((ch&&ch.members.find(x=>x.e===f))||{}).n||f}
+function whoName(ch,f){return f==='wa'?'📲 וואטסאפ':f===myId()?'את/ה':((ch&&ch.members.find(x=>x.e===f))||{}).n||f}
 function quoteHtml(ch,m){
   if(!m.rp)return'';const o=(MSGS[CUR]||[]).find(x=>x.id===m.rp);const f=o?o.f:m.rf,x=o?kindTxt(o):(m.rx||(m.rk==='img'?'📷 תמונה':m.rk==='aud'?'🎤 הקלטה':''));
   return `<span class="q" onclick="event.stopPropagation();jumpTo('${esc(m.rp)}')"><b style="color:${f===myId()?'var(--or)':colorOf(f)}">${esc(whoName(ch,f))}</b><span>${esc(x)}</span></span>`;
@@ -670,9 +677,32 @@ async function drawSettings(){
     ${swRow('💬 באנר בתוך האפליקציה','כשמגיעה הודעה בשיחה אחרת',PREF.banner,"setPref('banner',this.checked)")}
     ${swRow('🔊 צליל','',PREF.sound,"setPref('sound',this.checked)")}
     ${swRow('📳 רטט','',PREF.vib,"setPref('vib',this.checked)")}</div>
+ ${IS_A?`<div class="card" id="waCard"><h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">טוען…</span></div></div>`:''}
   <div class="card">${!standalone()?`<div class="sr" onclick="install()" style="cursor:pointer"><span class="l">📲 הוספה למסך הבית</span></div>`:''}
     ${IS_A&&FROM_HUB?`<div class="sr" onclick="goHome()" style="cursor:pointer"><span class="l">🏠 חזרה לאקורדים</span></div>`:''}
     <div class="sr red" onclick="if(confirm('לצאת מהמכשיר הזה?'))logout()"><span class="l">🔒 יציאה מהמכשיר הזה</span></div></div>`;
+  if(IS_A)drawWa();
+}
+/* וואטסאפ: הסוכן במחשב רק קורא, ומעביר לכאן הודעות מהקבוצות שבוחרים */
+async function drawWa(){
+  const box=$('waCard');if(!box)return;
+  const r=await call({a:'wa_list'});
+  if(!r.ok){box.innerHTML='<h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">'+(r.error==='admin'||!r.error?'צריך לעדכן את הסקריפט':er(r))+'</span></div>';return}
+  const ago=r.agentSeen?Math.round((Date.now()-r.agentSeen)/60000):null;
+  const st=ago===null?'⚪ הסוכן עוד לא התחבר':ago<3?'🟢 הסוכן במחשב מחובר':'🟠 הסוכן דיווח לאחרונה לפני '+(ago<60?ago+' דק\'':Math.round(ago/60)+' שעות');
+  const opts=CHATS.filter(c=>c.type==='g').map(c=>[c.id,'👥 '+c.name]).concat(CONTACTS.map(c=>['p:'+c.e,'👤 '+(c.n||c.e)]));
+  const G=(r.groups||[]).sort((a,b)=>(b.target?1:0)-(a.target?1:0)||(b.lastAt-a.lastAt)||a.name.localeCompare(b.name,'he'));
+  box.innerHTML=`<h5>📲 וואטסאפ: קריאה בלבד</h5><div class="sr"><span class="l">${st}<small>הסוכן לא כותב בוואטסאפ ולא מסמן כנקרא. בוחרים לכל קבוצה לאן להעביר.</small></span></div>`+
+    (G.length?G.map(g=>`<div class="wa-row"><span class="l">${esc(g.name)}${g.lastAt?`<small>הועבר לאחרונה ${dayName(g.lastAt)} ${T(g.lastAt)}</small>`:''}</span>
+      <select class="${g.target?'on':''}" onchange="waSet('${esc(g.id)}',this)"><option value="">כבוי</option><option value="mine">📲 שיחה משלי (רק אני)</option>
+      ${opts.map(o=>`<option value="${esc(o[0])}" ${o[0]===g.target?'selected':''}>${esc(o[1])}</option>`).join('')}
+      ${g.target&&!opts.some(o=>o[0]===g.target)?`<option value="${esc(g.target)}" selected>${esc((CHATS.find(c=>c.id===g.target)||{}).name||'שיחה')}</option>`:''}</select></div>`).join('')
+    :'<div class="sr"><span class="l">עוד אין קבוצות. הן יופיעו כאן אחרי שהסוכן במחשב יתעדכן ויעלה.</span></div>');
+}
+async function waSet(id,sel){
+  sel.disabled=true;const r=await call({a:'wa_set',id,target:sel.value});sel.disabled=false;
+  if(!r.ok){toast(er(r));return}
+  toast(sel.value?'ההודעות מהקבוצה יועברו ✓':'ההעברה כובתה');await sync(true);drawWa();
 }
 function setPref(k,v){PREF[k]=v?1:0;lp('msg_pref',JSON.stringify(PREF));if(k==='sound'&&v)ding()}
 async function saveName(){
