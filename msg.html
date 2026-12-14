@@ -158,6 +158,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mn{color:#0b7bd1;font-weight:700}
 .mn.me{color:var(--or);background:var(--orl);border-radius:5px;padding:0 3px}
 .atb{background:var(--or);color:#fff;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px;flex:none;font-style:normal}
+.m.sel{background:#ef641826;border-radius:6px}
+.hd.selh{background:var(--card)}
+.hd.selh .cnt3{flex:1;font-size:20px;font-weight:700}
+.hd.selh .hb{color:var(--tx);font-size:21px;padding:6px 7px}
+.bb.dl{font-style:italic;color:var(--mut)}
+.fwl{display:block;font-size:12.5px;color:var(--mut);font-style:italic;margin-bottom:1px}
 .viewer{position:fixed;inset:0;background:#000e;z-index:12;display:flex;align-items:center;justify-content:center}
 .viewer img{max-width:100%;max-height:100%}
 .viewer button{position:absolute;top:14px;right:14px;border:0;background:#fff3;color:#fff;font-size:22px;width:44px;height:44px;border-radius:50%}
@@ -310,6 +316,16 @@ button{font:inherit;color:inherit;cursor:pointer}
   <div class="nm" onclick="chatInfo()" style="cursor:pointer"><b id="cName"></b><small id="cSub"></small></div>
   <button class="hb" onclick="chatMenu(event)" aria-label="עוד">⋮</button>
 </header>
+<header class="hd selh" id="sel" hidden>
+  <button class="bk" onclick="selClear()" aria-label="ביטול">→</button>
+  <div class="cnt3" id="selN">1</div>
+  <button class="hb" id="sR" onclick="selDo('reply')" aria-label="השב" title="השב">↩</button>
+  <button class="hb" id="sI" onclick="selDo('info')" aria-label="מי ראה" title="מי ראה">ⓘ</button>
+  <button class="hb" id="sE" onclick="selDo('edit')" aria-label="עריכה" title="עריכה">✏️</button>
+  <button class="hb" id="sD" onclick="selDo('del')" aria-label="מחיקה" title="מחיקה">🗑</button>
+  <button class="hb" id="sC" onclick="selDo('copy')" aria-label="העתקה" title="העתקה">⧉</button>
+  <button class="hb" id="sF" onclick="selDo('fwd')" aria-label="העברה" title="העברה">↪</button>
+</header>
 <main class="chat" id="chat" hidden></main>
 <div class="mnl" id="mnList" hidden></div>
 <div class="rpb" id="rpBar" hidden><div class="q" id="rpQ"></div><button onclick="EDIT?endEdit():setReply(null)" aria-label="ביטול">✕</button></div>
@@ -342,7 +358,7 @@ let ADMINPW=(sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'')||lg('ms
 let IS_A=!!ADMINPW;
 const FROM_HUB=sg('gate_msg')==='1';
 let ME={email:lg('msg_email'),token:lg('msg_token')};
-const SCREENS=['sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
+const SCREENS=['sel','sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
 function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));
   const f={vLogin:ME&&ME.email?'em':'nmIn',vCode:'cd',aLogin:'apw',cAdd:'adN'};for(const k in f)if(ids.includes(k))setTimeout(()=>$(f[k]).focus(),60)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
@@ -465,7 +481,7 @@ function drawList(){
     :`<div class="empty">${IS_A?'עוד אין שיחות.<br>לוחצים על ＋ כדי להתחיל התכתבות חדשה.':'עוד אין הודעות.'}</div>`;
   $('cList').innerHTML=h;gpHydrate($('cList'));
 }
-function showList(){VIEW='list';CUR=null;mnHide();$('rpBar').hidden=true;REPLY=null;only('lHd','cList',...(IS_A?['fab']:[]));$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
+function showList(){VIEW='list';CUR=null;mnHide();SEL.clear();$('rpBar').hidden=true;REPLY=null;only('lHd','cList',...(IS_A?['fab']:[]));$('lBack').hidden=!FROM_HUB;drawList();sync(true);loop(6000)}
 function listMenu(ev){menuOf(ev,[
   !standalone()?['📲 הוספה למסך הבית','install()']:null,
   IS_A?['➕ התכתבות חדשה','openNew()']:null,
@@ -548,7 +564,7 @@ function openChat(id,focusTx){if(focusTx)setTimeout(()=>$('tx').focus(),300);
   CUR=id;VIEW='chat';const L=MSGS[id]||[];
   const ml=Math.max(0,...L.filter(mine).map(m=>m.t)),ch=chatOf(id),lastRead=ch?Date.now():0;
   UNREAD_AT=0;if(ch&&ch.unread){const ot=L.filter(m=>!mine(m)&&m.t>ml);UNREAD_AT=ot.length?ot[Math.max(0,ot.length-ch.unread)].t-1:0}
-  only('cHd','chat','bar');EDIT=null;setReply(null);mnHide();head();sub();sndIcon();if(PLAY.on){AUD.pause();PLAY={id:null,on:false,p:0}}
+  only('cHd','chat','bar');SEL.clear();loadHide();EDIT=null;setReply(null);mnHide();head();sub();sndIcon();if(PLAY.on){AUD.pause();PLAY={id:null,on:false,p:0}}
   if(L.length||ch)render();else $('chat').innerHTML='<div class="empty">טוען…</div>';
   SINCE=0;sync(true);loop(3000);
 }
@@ -576,16 +592,19 @@ function render(keepPos){
     if(me&&!m.pend&&ch.type==='g'){const o=others(ch),n=o.filter(p=>((ch.reads||{})[p]||0)>=m.t).length;if(n&&n<o.length)tk=`<span class="rc">👁 ${n}</span>`+tk}
     const nm=m.f==='wa'?`<span class="who wa">📲 ${esc(waName(m.wf))}${m.wg&&m.wg!==ch.name&&('📲 '+m.wg)!==ch.name?' · '+esc(m.wg):''}</span>`
       :ch.type==='g'&&!me&&!cont?`<span class="who" style="color:${colorOf(m.f)}">${esc(((ch.members.find(x=>x.e===m.f)||{}).n)||m.f)}</span>`:'';
-    const mt=`<span class="mt">${tk}${m.ed?'<i style="font-style:normal">נערכה · </i>':''}${T(m.t)}</span>`;let body;
-    if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
+    const mt=`<span class="mt">${tk}${m.ed&&!m.del?'<i style="font-style:normal">נערכה · </i>':''}${T(m.t)}</span>`;let body;
+    if(HIDE.has(m.id)){prev=m;continue}
+    const fwl=m.fw?'<span class="fwl">↪ הועברה</span>':'';
+    if(m.del)body=`<div class="bb dl">${nm}🚫 ${me?'מחקת את ההודעה הזו':'ההודעה נמחקה'}${mt}</div>`;
+    else if(m.k==='img'){const u=BURL[m.id]||'',ar=m.w&&m.h?`aspect-ratio:${m.w}/${m.h};`:'';
       body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<img data-f="${esc(m.id)}" ${u?`src="${u}"`:''} style="${ar}" onclick="viewImg('${esc(m.id)}')" alt="">${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
     else if(m.k==='vid'){const ar=m.w&&m.h?`aspect-ratio:${m.w}/${Math.max(m.h,m.w*0.56)};`:'';
       body=`<div class="bb pic">${nm?'<div style="padding:3px 6px 0">'+nm+'</div>':''}${m.rp?'<div style="padding:3px 3px 0">'+quoteHtml(ch,m)+'</div>':''}<span class="vthumb" style="${ar}${m.tb?`background-image:url(${m.tb})`:''}" onclick="playVid('${esc(m.id)}')"><i>▶</i><span>${dur(m.d)}</span></span>${m.x?`<div class="cap">${linkify(m.x)}${mt}</div>`:`<span class="mt ov">${tk}${T(m.t)}</span><div style="clear:both"></div>`}</div>`}
     else if(m.k==='aud'){const pl=PLAY.id===m.id&&PLAY.on;
       body=`<div class="bb">${nm}${quoteHtml(ch,m)}<div class="aud" data-a="${esc(m.id)}"><button class="pl" onclick="play('${esc(m.id)}')">${pl?IC_PAUSE:IC_PLAY}</button><div class="pr" onclick="seek(event,'${esc(m.id)}')"><i style="width:${PLAY.id===m.id?PLAY.p:0}%"></i></div><span class="ad">${dur(m.d)}</span></div>${mt}</div>`}
-    else body=`<div class="bb">${nm}${quoteHtml(ch,m)}${mnHtml(ch,m)}${mt}</div>`;
-    const tap=me&&!m.pend&&ch.type==='g'?` onclick="msgInfo('${esc(m.id)}',event)"`:'';
-    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}" data-id="${esc(m.id)}"${tap}><i class="ri">↩</i>${body}</div>`+rxHtml(m,me);
+    else body=`<div class="bb">${nm}${fwl}${quoteHtml(ch,m)}${mnHtml(ch,m)}${mt}</div>`;
+    const tap='';
+    h+=`<div class="m ${me?'me':'u'} ${cont?'cont':'first'}${m.pend?' pend':''}${SEL.has(m.id)?' sel':''}" data-id="${esc(m.id)}"${tap}><i class="ri">↩</i>${body}</div>`+(m.del?'':rxHtml(m,me));
     prev=m;
   }
   if(box.dataset.h!==h){box.dataset.h=h;box.innerHTML=h;if(!keepPos||atEnd)box.scrollTop=box.scrollHeight;hydrate()}
@@ -595,6 +614,55 @@ const IC_MIC='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 14a3 3 0
 const IC_PLAY='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',IC_PAUSE='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></svg>';
 function sndIcon(){const has=$('tx').value.trim()||REC;$('snd').innerHTML=has?IC_SEND:IC_MIC;$('snd').setAttribute('aria-label',has?'שליחה':'הקלטה');$('camBtn').hidden=!!$('tx').value.trim()}
 function sndClick(){if(REC){recStop(true);return}if($('tx').value.trim())send();else recStart()}
+/* ---------- בחירת הודעות (לחיצה ארוכה): תשובה, מי ראה, עריכה, מחיקה, העתקה, העברה ---------- */
+const SEL=new Set();let HIDE=new Set();
+const hideKey=()=>'msg_hide_'+myId();
+function loadHide(){try{HIDE=new Set(JSON.parse(lg(hideKey())||'[]'))}catch(e){HIDE=new Set()}}
+function selToggle(id,on){if(on===true)SEL.add(id);else if(SEL.has(id))SEL.delete(id);else SEL.add(id);selUi()}
+function selClear(){SEL.clear();selUi()}
+function selMsgs(){return (MSGS[CUR]||[]).filter(m=>SEL.has(m.id))}
+function selUi(){
+  document.querySelectorAll('#chat .m[data-id]').forEach(e=>e.classList.toggle('sel',SEL.has(e.dataset.id)));
+  if(VIEW!=='chat')return;
+  if(!SEL.size){$('sel').hidden=true;$('cHd').hidden=false;document.querySelectorAll('.rbar,.rback').forEach(x=>x.remove());return}
+  const L=selMsgs(),one=L.length===1?L[0]:null,canDelAll=L.every(m=>(mine(m)||IS_A)&&!m.del);
+  $('cHd').hidden=true;$('sel').hidden=false;$('selN').textContent=SEL.size;
+  $('sR').hidden=!(one&&!one.del);$('sI').hidden=!(one&&mine(one)&&!one.del);$('sE').hidden=!(one&&mine2(one)&&!one.del);
+  $('sC').hidden=!L.some(m=>m.x&&!m.del);$('sF').hidden=!L.some(m=>!m.del);$('sD').hidden=false;
+}
+function selDo(a){
+  const L=selMsgs(),one=L[0];if(!L.length)return;
+  if(a==='reply'){selClear();setReply(one);return}
+  if(a==='edit'){selClear();setEdit(one);return}
+  if(a==='info'){selClear();msgInfo(one.id);return}
+  if(a==='copy'){const t=L.filter(m=>m.x&&!m.del).map(m=>m.x).join('\n');selClear();try{navigator.clipboard.writeText(t).then(()=>toast(L.length>1?'ההודעות הועתקו ✓':'הועתק ✓'))}catch(e){}return}
+  if(a==='fwd'){fwdPick(L.filter(m=>!m.del));return}
+  if(a==='del'){
+    const all=L.every(m=>(mine(m)||IS_A)&&!m.del);
+    const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+    d.innerHTML=`<div><h3>למחוק ${L.length>1?L.length+' הודעות':'את ההודעה'}?</h3>
+      ${all?`<button class="btn" style="margin-top:8px" id="dAll">מחיקה אצל כולם</button>`:''}
+      <button class="btn" style="margin-top:8px;background:#64748b" id="dMe">מחיקה אצלי</button>
+      <button class="lnk" style="width:100%" onclick="this.closest('.sheet').remove()">ביטול</button></div>`;
+    document.body.append(d);
+    if(all)$('dAll').onclick=async()=>{d.remove();const ids=L.map(m=>m.id);selClear();ids.forEach(id=>{const m=(MSGS[CUR]||[]).find(x=>x.id===id);if(m){m.del=Date.now();m.x='';m.k=''}});render(true);
+      const r=await call({a:'del',chat:CUR,mids:ids});if(!r.ok){toast('המחיקה לא הצליחה: '+er(r));sync(true)}else saveCache()};
+    $('dMe').onclick=()=>{d.remove();L.forEach(m=>HIDE.add(m.id));lp(hideKey(),JSON.stringify([...HIDE].slice(-2000)));selClear();render(true)};
+  }
+}
+function fwdPick(L){
+  if(!L.length)return;
+  const opts=CHATS.filter(c=>c.type==='g'||c.last||IS_A).map(c=>[c.id,c.type==='g'?'👥 '+c.name:'👤 '+c.name]);
+  if(IS_A)CONTACTS.forEach(c=>{if(!opts.some(o=>o[0]==='p:'+c.e))opts.push(['p:'+c.e,'👤 '+(c.n||c.e)])});
+  const d=document.createElement('div');d.className='sheet';d.onclick=e=>{if(e.target===d)d.remove()};
+  d.innerHTML=`<div><h3>↪ העברה ל…</h3><input class="waq" id="fwQ" placeholder="🔍 חיפוש" oninput="[...this.parentNode.querySelectorAll('.fwo')].forEach(b=>b.hidden=!b.textContent.includes(this.value.trim()))">
+    <div style="max-height:50vh;overflow-y:auto">${opts.map(o=>`<button class="row fwo" data-id="${esc(o[0])}" style="padding:10px 4px"><div class="tx"><div class="l1"><b>${esc(o[1])}</b></div></div></button>`).join('')}</div>
+    <button class="lnk" style="width:100%" onclick="this.closest('.sheet').remove()">ביטול</button></div>`;
+  document.body.append(d);
+  d.querySelectorAll('.fwo').forEach(b=>b.onclick=async()=>{d.remove();selClear();const r=await call({a:'fwd',to:b.dataset.id,mids:L.filter(m=>!m.pend).map(m=>m.id)});
+    if(r.ok){toast('הועבר ✓');if(b.dataset.id!==CUR)setTimeout(()=>openChat(b.dataset.id),300)}else toast('ההעברה לא הצליחה: '+er(r))});
+}
+
 /* ---------- עריכת הודעה שלי ---------- */
 let EDIT=null;
 const mine2=o=>o&&mine(o)&&!o.pend&&(o.x||o.k)&&o.k!=='aud';
@@ -661,14 +729,14 @@ async function react(mid,e){
 }
 function rxMenu(mEl){
   const o=(MSGS[CUR]||[]).find(x=>x.id===mEl.dataset.id);if(!o||o.pend)return;
-  document.querySelectorAll('.rbar,.rback').forEach(x=>x.remove());mEl.classList.add('hl');
+  document.querySelectorAll('.rbar,.rback').forEach(x=>x.remove());selToggle(o.id,true);if(o.del)return;
   const mine=((RX[CUR]||[]).find(x=>x.m===o.id&&x.w===myId())||{}).e;
   const bk=document.createElement('div');bk.className='rback';
   const b=document.createElement('div');b.className='rbar';
-  b.innerHTML=EMO.map(e=>`<button class="${e===mine?'on':''}" data-e="${e}">${e}</button>`).join('')+`<i class="sep"></i><button class="t" data-r="1" title="השב" aria-label="השב">↩</button>`+(o.x?`<button class="t" data-c="1" title="העתקה" aria-label="העתקה">📋</button>`:'')+(mine2(o)?`<button class="t" data-ed="1" title="עריכה" aria-label="עריכה">✏️</button>`:'');
-  const close=()=>{b.remove();bk.remove();mEl.classList.remove('hl')};
+  b.innerHTML=EMO.map(e=>`<button class="${e===mine?'on':''}" data-e="${e}">${e}</button>`).join('');
+  const close=()=>{b.remove();bk.remove()};
   const opened=Date.now();bk.onclick=()=>{if(Date.now()-opened>450)close()};
-  b.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;close();if(t.dataset.ed)setEdit(o);else if(t.dataset.r)setReply(o);else if(t.dataset.c){try{navigator.clipboard.writeText(o.x).then(()=>toast('הועתק ✓'))}catch(x){}}else react(o.id,t.dataset.e===mine?'':t.dataset.e)};
+  b.onclick=ev=>{const t=ev.target.closest('button');if(!t)return;close();selClear();react(o.id,t.dataset.e===mine?'':t.dataset.e)};
   document.body.append(bk,b);
   const r=mEl.querySelector('.bb').getBoundingClientRect(),bw=b.offsetWidth,bh=b.offsetHeight;
   let top=r.top-bh-8;if(top<70)top=Math.min(r.bottom+8,innerHeight-bh-80);
@@ -677,9 +745,10 @@ function rxMenu(mEl){
 (function(){
   const box=$('chat');let lt=null,sx=0,sy=0;
   box.addEventListener('touchstart',e=>{const m=e.target.closest('.m[data-id]');if(!m||e.target.closest('a,.pr,.q,.rxc'))return;sx=e.touches[0].clientX;sy=e.touches[0].clientY;
-    clearTimeout(lt);lt=setTimeout(()=>{lt=null;SWIPED=true;setTimeout(()=>SWIPED=false,400);rxMenu(m)},450)},{passive:true});
+    clearTimeout(lt);lt=setTimeout(()=>{lt=null;SWIPED=true;setTimeout(()=>SWIPED=false,400);if(SEL.size)selToggle(m.dataset.id);else rxMenu(m)},450)},{passive:true});
   box.addEventListener('touchmove',e=>{if(lt&&(Math.abs(e.touches[0].clientX-sx)>8||Math.abs(e.touches[0].clientY-sy)>8)){clearTimeout(lt);lt=null}},{passive:true});
   box.addEventListener('touchend',()=>{clearTimeout(lt);lt=null});
+  box.addEventListener('click',e=>{if(!SEL.size)return;const m=e.target.closest('.m[data-id]');e.preventDefault();e.stopPropagation();if(m&&!SWIPED)selToggle(m.dataset.id)},true);
   box.addEventListener('contextmenu',e=>{const m=e.target.closest('.m[data-id]');if(!m||e.target.closest('a'))return;e.preventDefault();rxMenu(m)});
 })();
 

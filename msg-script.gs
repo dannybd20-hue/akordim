@@ -138,6 +138,8 @@ function route_(d) {
   if (d.a === 'gphoto') return gphoto_(d, me);
   if (d.a === 'react') return react_(d, me);
   if (d.a === 'edit') return edit_(d, me);
+  if (d.a === 'del') return del_(d, me);
+  if (d.a === 'fwd') return fwd_(d, me);
   if (d.a === 'push_sub') return pushSub_(d, me, true);
   if (d.a === 'push_unsub') return pushSub_(d, me, false);
   if (d.a === 'me_name') return meName_(d, me);
@@ -164,10 +166,11 @@ function sync_(d, me) {
       members: parts_(ch).map(p => ({ e: p, n: name(p) })),
       unread: ms.filter(m => m.f !== me && m.t > (ch.reads[me] || 0)).length,
       readAll: others.length ? Math.min.apply(null, others.map(p => ch.reads[p] || 0)) : 0,
-      last: last ? { x: (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null,
+      last: last ? { x: last.del ? '🚫 ההודעה נמחקה' : (last.x || LABEL[last.k] || '').slice(0, 80), k: last.k || '', t: last.t, f: last.f, n: last.f === 'wa' ? '📲 ' + (last.wf || 'וואטסאפ') : name(last.f) } : null,
       at: ms.some(m => m.f !== me && m.t > (ch.reads[me] || 0) && m.mn && m.mn.indexOf(me) >= 0) };
+    o.reads = ch.reads;
     if (ch.type === 'p') o.peer = others[0];
-    else { o.reads = ch.reads; o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
+    else { o.desc = ch.desc; o.pv = ch.photo ? ch.photo.slice(-10) : ''; }
     return o;
   });
   const r = { ok: true, now, me, myName: name(me), chats };
@@ -239,6 +242,55 @@ function react_(d, me) {
   } finally { lock.releaseLock(); }
   bumpIds_(parts_(ch));
   return out_({ ok: true });
+}
+// מחיקה אצל כולם: מי ששלח, או המנהל (דני). ההודעה נשארת כ"ההודעה נמחקה"
+function del_(d, me) {
+  const ids = (Array.isArray(d.mids) ? d.mids : []).map(x => cut_(x, 40)).slice(0, 100);
+  if (!ids.length) return out_({ ok: false });
+  const ss = ss_(), sh = ss.getSheetByName('msgs'), v = sh.getDataRange().getValues(), U = users_(ss), Ch = chats_(ss, U), now = Date.now(), touched = {};
+  let n = 0;
+  for (let i = 1; i < v.length; i++) {
+    if (ids.indexOf(String(v[i][0])) < 0) continue;
+    let chat = String(v[i][1]).toLowerCase(), f = String(v[i][2]);
+    if (chat.indexOf(':') < 0) { if (f === 'u') f = chat; chat = 'p:' + chat; }
+    const ch = Ch.list.find(x => x.id === chat);
+    if (!ch || !canSee_(ch, me, U) || (f !== me && me !== 'a')) continue;
+    const meta = { del: now, ed: now };
+    sh.getRange(i + 1, 4).setValue("'");
+    sh.getRange(i + 1, 6, 1, 3).setValues([['', '', JSON.stringify(meta)]]);
+    touched[chat] = ch; n++;
+  }
+  Object.keys(touched).forEach(k => bumpIds_(parts_(touched[k])));
+  return out_({ ok: true, n });
+}
+// העברת הודעות לשיחה אחרת (גם תמונות/הקלטות/סרטונים: אותו קובץ)
+function fwd_(d, me) {
+  const ids = (Array.isArray(d.mids) ? d.mids : []).map(x => cut_(x, 40)).slice(0, 30);
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), to = Ch.list.find(x => x.id === String(d.to));
+  if (!ids.length || !to || !canSee_(to, me, U)) return out_({ ok: false, error: 'nochat' });
+  const sh = ss.getSheetByName('msgs'), v = sh.getDataRange().getValues(), rows = [];
+  let t = Date.now();
+  ids.forEach(mid => {
+    for (let i = 1; i < v.length; i++) {
+      if (String(v[i][0]) !== mid) continue;
+      let chat = String(v[i][1]).toLowerCase(); if (chat.indexOf(':') < 0) chat = 'p:' + chat;
+      const src = Ch.list.find(x => x.id === chat);
+      if (!src || !canSee_(src, me, U)) break;
+      let meta = {}; try { meta = JSON.parse(v[i][7] || '{}'); } catch (x) {}
+      if (meta.del) break;
+      ['rp', 'rx', 'rf', 'rk', 'mn', 'ed', 'wf', 'wg'].forEach(k => delete meta[k]);
+      meta.fw = 1;
+      const id = (t).toString(36) + Math.random().toString(36).slice(2, 6);
+      rows.push([id, to.id, me, "'" + String(v[i][3] || ''), t++, String(v[i][5] || ''), String(v[i][6] || ''), JSON.stringify(meta)]);
+      break;
+    }
+  });
+  if (!rows.length) return out_({ ok: false, error: 'nomsg' });
+  sh.getRange(sh.getLastRow() + 1, 1, rows.length, 8).setValues(rows);
+  to.reads[me] = t; Ch.sh.getRange(to.row, 7).setValue(JSON.stringify(to.reads));
+  bumpIds_(parts_(to));
+  try { push_(parts_(to).filter(p => p !== me)); } catch (x) {}
+  return out_({ ok: true, n: rows.length });
 }
 // עריכת הודעה: רק מי ששלח, רק טקסט (או כיתוב של קובץ)
 function edit_(d, me) {
