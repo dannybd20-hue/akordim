@@ -318,6 +318,8 @@ async function sync(full){
     const rd=CUR&&VIEW==='chat'&&document.visibilityState==='visible'&&lastOther>(LASTRD[CUR]||0)?CUR:'';
     const peek=VIEW==='chat'&&ch?others(ch).slice(0,50):[];
     const r=await call({a:'sync',since:full?0:SINCE,chat:CUR||'',rd,peek});
+    if(!r.ok&&(r.error==='email'||!r.error)&&r.error!=='net'){const t='<div class="empty">⚠️ הסקריפט בגוגל עוד לא עודכן לגרסה החדשה.<br>ההודעות שמורות ולא נמחקו. הן יופיעו מיד אחרי העדכון.</div>';
+      if(VIEW==='list')$('cList').innerHTML=t;else if(VIEW==='chat'&&!(MSGS[CUR]||[]).length)$('chat').innerHTML=t;return}
     if(!r.ok){if(r.error==='pending'){stop();waitApproval();return}
       if(r.error==='auth'){lp('msg_token',null);stop();only('vLogin');$('emErr').textContent='צריך להיכנס מחדש'}
       else if(r.error==='password'||r.error==='locked'){lp('msg_admin',null);stop();if(!FROM_HUB){IS_A=false;only('aLogin');$('apwErr').textContent=er(r)}else toast(er(r))}
