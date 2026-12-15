@@ -266,7 +266,6 @@ mark.cur{background:#fb923c}
     <input class="fld" id="em" type="email" inputmode="email" autocomplete="email" dir="ltr" placeholder="name@example.com" onkeydown="if(event.key==='Enter')askCode()">
     <div class="err" id="emErr"></div>
     <button class="btn" id="emBtn" onclick="askCode()">שליחת קוד</button>
-    <button class="lnk" onclick="only('aLogin')">כניסת מנהל</button>
   </div>
 </section>
 <section class="pg" id="vCode" hidden>
@@ -280,6 +279,14 @@ mark.cur{background:#fb923c}
     <button class="lnk" onclick="only('vLogin')">החלפת מייל / שליחה מחדש</button>
   </div>
 </section>
+<section class="pg" id="vPick" hidden>
+  <div class="box">
+    <img src="icons/msg-192.png" alt="">
+    <h1>איך להיכנס?</h1>
+    <button class="btn" onclick="only('aLogin')">כמנהל</button>
+    <button class="btn" style="margin-top:10px" onclick="pickUser()">כמשתמש רגיל</button>
+  </div>
+</section>
 <section class="pg" id="vWait" hidden>
   <div class="box">
     <img src="icons/msg-192.png" alt="">
@@ -288,7 +295,6 @@ mark.cur{background:#fb923c}
     <button class="lnk" onclick="logout()">ביטול / מייל אחר</button>
   </div>
 </section>
-<!-- כניסת מנהל (לאפליקציה שהורדה למסך): הסיסמה הראשית של אקורדים -->
 <section class="pg" id="aLogin" hidden>
   <div class="box">
     <img src="icons/msg-192.png" alt="">
@@ -297,7 +303,7 @@ mark.cur{background:#fb923c}
     <input class="fld" id="apw" type="password" autocomplete="current-password" onkeydown="if(event.key==='Enter')adminLogin()">
     <div class="err" id="apwErr"></div>
     <button class="btn" id="apwBtn" onclick="adminLogin()">כניסה</button>
-    <button class="lnk" onclick="only('vLogin')">חזרה</button>
+    <button class="lnk" onclick="only(PICK?'vPick':'vLogin')">חזרה</button>
   </div>
 </section>
 
@@ -411,7 +417,7 @@ let ADMINPW=(sg('gate_msg')==='1'?(sg('hub_admin')||lg('hub_admin')):'')||lg('ms
 let IS_A=!!ADMINPW;
 const FROM_HUB=sg('gate_msg')==='1';
 let ME={email:lg('msg_email'),token:lg('msg_token')};
-const SCREENS=['lTools','srH','sel','sHd','sPg','vLogin','vCode','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
+const SCREENS=['lTools','srH','sel','sHd','sPg','vLogin','vCode','vPick','vWait','aLogin','lHd','cList','fab','nHd','nList','cAdd','gHd','gForm','gOk','cHd','chat','bar'];
 function only(...ids){SCREENS.forEach(s=>$(s).hidden=!ids.includes(s));
   const f={vLogin:ME&&ME.email?'em':'nmIn',vCode:'cd',aLogin:'apw',cAdd:'adN'};for(const k in f)if(ids.includes(k))setTimeout(()=>$(f[k]).focus(),60)}
 function toast(t){const d=document.createElement('div');d.className='toast';d.textContent=t;document.body.append(d);setTimeout(()=>d.remove(),2600)}
@@ -454,14 +460,23 @@ async function verify(){
   const c=$('cd').value.replace(/\D/g,'');if(c.length!==6){$('cdErr').textContent='6 ספרות';return}
   $('cdBtn').disabled=true;const r=await call({a:'u_verify',email:ME.email,code:c},1);$('cdBtn').disabled=false;
   if(!r.ok){$('cdErr').textContent=er(r);$('cd').select();return}
-  ME.token=r.token;lp('msg_email',ME.email);lp('msg_token',r.token);if(r.pending)waitApproval();else start();
+  if(await ownMail(ME.email)){PICK=r;only('vPick');return}
+  enterUser(r);
 }
+function enterUser(r){PICK=null;ME.token=r.token;lp('msg_email',ME.email);lp('msg_token',r.token);if(r.pending)waitApproval();else start()}
+function pickUser(){if(PICK)enterUser(PICK);else only('vLogin')}
+/* הבחירה מוצגת רק אחרי שהקוד שנשלח למייל אומת */
+let PICK=null;
+const OWN=['dddd6846d95e3f8af9b358bcba3ac9fffca0ee9a7e44187ebb981d8d4aefd231','ea80fb6b3da6b00e6818d6ac9f5e71f4dbe3e4350cac2450e01418a22b34b261'];
+async function ownMail(e){try{let [u,h]=e.split('@');if(h==='gmail.com')u=u.replace(/\./g,'').replace(/\+.*/,'');
+  const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('msg-own:'+u+'@'+h));
+  return OWN.includes([...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join(''))}catch(x){return false}}
 async function adminLogin(){
   const v=$('apw').value;if(!v)return;$('apwErr').textContent='';$('apwBtn').disabled=true;
   const r=await fetch(API,{method:'POST',body:JSON.stringify({a:'sync',admin:v})}).then(r=>r.json()).catch(()=>({ok:false,error:'net'}));
   $('apwBtn').disabled=false;
   if(!r.ok){$('apwErr').textContent=er(r);return}
-  ADMINPW=v;IS_A=true;lp('msg_admin',v);$('apw').value='';start();
+  ADMINPW=v;IS_A=true;lp('msg_admin',v);$('apw').value='';PICK=null;start();
 }
 function logout(){
   stop();if(lg('msg_push_on'))pushToggle(false);
