@@ -671,6 +671,9 @@ function goHome(){try{sessionStorage.removeItem('gate_maaser')}catch(e){}locatio
     <button class="btn btn-excel" onclick="exportToExcel()">
         <i class="fa-solid fa-file-excel"></i> ייצוא דוח מלא לאקסל
     </button>
+    <button class="btn btn-excel" id="bkBtn" style="display:none;margin-top:10px;background:#546e7a" onclick="openBackups()">
+        <i class="fa-solid fa-clock-rotate-left"></i> גיבויים ושחזור
+    </button>
 
     <!-- היסטוריית עסקאות -->
     <div class="section-header">
@@ -800,6 +803,18 @@ function goHome(){try{sessionStorage.removeItem('gate_maaser')}catch(e){}locatio
     </div>
 </div>
 
+<!-- מודל גיבויים -->
+<div class="modal-overlay" id="backupModal">
+    <div class="modal">
+        <h2><i class="fa-solid fa-clock-rotate-left" style="color:#546e7a"></i> גיבויים</h2>
+        <div style="font-size:13px;color:var(--text-muted);margin-bottom:12px">כל יום נשמר בדרייב עותק של הנתונים (בתיקייה "גיבויי אפליקציות"), אם משהו השתנה. שחזור מחליף את הנתונים הנוכחיים בעותק שבחרת. לפני השחזור נשמר גיבוי של המצב הנוכחי, כך שאפשר לבטל אותו.</div>
+        <div id="bkList" style="max-height:55vh;overflow:auto"></div>
+        <div class="modal-buttons">
+            <button class="btn-cancel" onclick="closeModals()">סגור</button>
+        </div>
+    </div>
+</div>
+
 <script src="maaser-core.js?v=1"></script><!-- להעלות את המספר בכל שינוי ב-maaser-core.js -->
 
 <script>
@@ -830,7 +845,7 @@ function goHome(){try{sessionStorage.removeItem('gate_maaser')}catch(e){}locatio
         mzBusy = true; const sent = queue.slice();
         try {
             const r = await fetch(MZ_CLOUD, { method: 'POST', body: JSON.stringify({ app: 'maaser', password: mzPw, ops: sent, rev: sent.length ? -1 : st.rev }) }).then(r => r.json());
-            if (!r.ok) { if (r.error === 'password') { mzPw = ''; lsPut('maaser_cloud_pw', null); showCloudLogin('הסיסמה לענן השתנתה, נא להזין שוב'); } else cloudStatus('⚠️ שגיאה בסנכרון', '#c62828'); return; }
+            if (!r.ok) { if (r.error === 'password') { mzPw = ''; lsPut('maaser_cloud_pw', null); bkBtnShow(); showCloudLogin('הסיסמה לענן השתנתה, נא להזין שוב'); } else cloudStatus('⚠️ שגיאה בסנכרון', '#c62828'); return; }
             queue = queue.slice(sent.length);
             if (r.state) { st = r.state; const t = todayT(); queue.forEach(o => maaserApply(st, o, t)); }
             persist(); bind(); updateDisplay(); cloudStatus('☁️ מסונכרן בענן', '#2e7d32');
@@ -847,8 +862,42 @@ function goHome(){try{sessionStorage.removeItem('gate_maaser')}catch(e){}locatio
             if (!r.ok) { e.textContent = r.error === 'password' ? 'סיסמה שגויה (או שהסקריפט בגוגל עוד לא עודכן)' : r.error === 'locked' ? '🔒 יותר מדי ניסיונות שגויים. נסה שוב בעוד רבע שעה, או עם הסיסמה הראשית' : 'שגיאה: ' + r.error; return; }
             // הענן הוא המקור: מה שהיה רק במכשיר הזה מוחלף בנתונים מהענן
             mzPw = v; lsPut('maaser_cloud_pw', v); queue = []; st = r.state; persist(); bind();
-            document.getElementById('cloudLogin').style.display = 'none'; updateDisplay(); cloudStatus('☁️ מסונכרן בענן', '#2e7d32');
+            document.getElementById('cloudLogin').style.display = 'none'; updateDisplay(); bkBtnShow(); cloudStatus('☁️ מסונכרן בענן', '#2e7d32');
         } catch (x) { e.textContent = 'אין חיבור לאינטרנט, נסה שוב'; }
+    }
+    // ---- גיבויים ושחזור ----
+    function bkBtnShow() { const b = document.getElementById('bkBtn'); if (b) b.style.display = mzPw ? '' : 'none'; }
+    const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+    let bkItems = [];
+    async function openBackups() {
+        const box = document.getElementById('bkList');
+        box.innerHTML = '<div style="text-align:center;padding:20px;color:#757575">טוען גיבויים…</div>';
+        document.getElementById('backupModal').classList.add('active');
+        try {
+            const r = await fetch(MZ_CLOUD, { method: 'POST', body: JSON.stringify({ app: 'maaser', password: mzPw, backups: true }) }).then(r => r.json());
+            if (!r.ok || !r.list) { box.innerHTML = '<div style="color:#c62828;padding:10px">' + (r.ok ? 'צריך לעדכן את הסקריפט בגוגל (גרסה חדשה) כדי לראות גיבויים' : 'שגיאה: ' + esc(r.error)) + '</div>'; return; }
+            bkItems = r.list;
+            if (!bkItems.length) { box.innerHTML = '<div style="padding:14px;color:#757575;text-align:center">עוד אין גיבויים. הגיבוי הראשון נשמר תוך שעה.</div>'; return; }
+            box.innerHTML = bkItems.map((b, i) => {
+                const d = new Date(b.t), when = d.toLocaleDateString('he-IL') + ' ' + d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' });
+                const pre = /לפני-שחזור/.test(b.name) ? ' <span style="font-size:11px;background:#fff3e0;color:#ef6c00;border-radius:6px;padding:1px 6px">לפני שחזור</span>' : '';
+                const info = b.bal != null ? 'יתרה ₪' + Number(b.bal).toLocaleString('he-IL') + ' · ' + b.nt + ' עסקאות · ' + b.np + ' תשלומים' : '';
+                return '<div style="display:flex;align-items:center;gap:10px;padding:10px;border-bottom:1px solid #eee"><div style="flex:1"><b>' + esc(when) + '</b>' + pre + '<div style="font-size:12px;color:#757575">' + esc(info) + '</div></div>' +
+                    '<button onclick="restoreBackup(' + i + ')" style="border:0;border-radius:8px;background:#546e7a;color:#fff;font:inherit;font-weight:700;padding:6px 12px;cursor:pointer">שחזר</button></div>';
+            }).join('');
+        } catch (e) { box.innerHTML = '<div style="color:#c62828;padding:10px">אין חיבור לאינטרנט</div>'; }
+    }
+    async function restoreBackup(i) {
+        const b = bkItems[i]; if (!b) return;
+        const when = new Date(b.t).toLocaleString('he-IL');
+        if (!confirm('לשחזר את הנתונים מהגיבוי של ' + when + '?\nהנתונים הנוכחיים יוחלפו (גיבוי שלהם נשמר קודם, כך שאפשר לבטל).')) return;
+        if (queue.length) { await syncMaaser(); if (queue.length) { alert('יש שינויים שעוד לא נשלחו לענן. נסה שוב כשיש חיבור.'); return; } }
+        try {
+            const r = await fetch(MZ_CLOUD, { method: 'POST', body: JSON.stringify({ app: 'maaser', password: mzPw, restore: b.id }) }).then(r => r.json());
+            if (!r.ok || !r.state) { alert('השחזור נכשל: ' + (r.error || 'לא ידוע')); return; }
+            queue = []; st = r.state; persist(); bind(); updateDisplay(); closeModals();
+            cloudStatus('✅ שוחזר מגיבוי ' + when, '#2e7d32');
+        } catch (e) { alert('אין חיבור לאינטרנט'); }
     }
     let selectedPercent = 10;
     const VAT_RATE = 1.18; // מע"מ 18%
@@ -1246,6 +1295,7 @@ function goHome(){try{sessionStorage.removeItem('gate_maaser')}catch(e){}locatio
     // טעינה ראשונית
     if (!mzPw) { maaserAuto(st, todayT()); persist(); bind(); }
     updateDisplay();
+    bkBtnShow();
     if (mzPw) syncMaaser(); else showCloudLogin();
     setInterval(() => { if (!document.hidden) syncMaaser(); }, 30000);
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncMaaser(); });

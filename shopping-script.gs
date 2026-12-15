@@ -301,6 +301,7 @@ function hourly() {
   maaserHourly_();
   medsHourly_();
   invHourly_();
+  try { backupDaily_(); } catch (x) { Logger.log('גיבוי: ' + x); }
   if (new Date().getHours() === 3) ensureReminders_(); // פעם ביום: מוודא שיש טריגרים לתזכורת ולסיכום
 }
 
@@ -327,10 +328,20 @@ function maaserPost_(d) {
     if (!MAASER_PASSWORD || d.password !== MAASER_PASSWORD) { failed_('maaser'); return out_({ ok: false, error: 'password' }); }
   }
   passed_('maaser');
+  if (d.backups) return out_({ ok: true, list: backupList_('maaser', maaserSum_) });
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   let st;
   try {
+    if (d.restore) { // שחזור מגיבוי: קודם נשמר עותק של המצב הנוכחי, כך שאפשר לבטל
+      let b;
+      try { b = backupRead_('maaser', d.restore); } catch (x) { return out_({ ok: false, error: 'backup' }); }
+      const l = maaserLoad_();
+      backupOne_('maaser', 'לפני-שחזור', true);
+      b.rev = l.st.rev || 0;
+      maaserSave_(l.f, b);
+      return out_({ ok: true, rev: b.rev, state: b, restored: true });
+    }
     const l = maaserLoad_(), t = ilToday_();
     st = l.st;
     let changed = !!l.fresh;
@@ -341,6 +352,12 @@ function maaserPost_(d) {
     lock.releaseLock();
   }
   return out_(d.rev === st.rev ? { ok: true, rev: st.rev } : { ok: true, rev: st.rev, state: st });
+}
+// סיכום קצר של גיבוי להצגה ברשימה: יתרה ומספר רשומות
+function maaserSum_(s) {
+  const tx = s.transactions || [], pay = s.payments || [];
+  const owed = tx.reduce(function (a, x) { return a + (+x.maaserAmount || 0); }, 0), paid = pay.reduce(function (a, x) { return a + (+x.amount || 0); }, 0);
+  return { bal: Math.round((owed - paid) * 100) / 100, nt: tx.length, np: pay.length };
 }
 // התרומות הקבועות נרשמות גם אם אף אחד לא פתח את האפליקציה
 function maaserHourly_() {
@@ -354,6 +371,79 @@ function maaserHourly_() {
   } finally {
     lock.releaseLock();
   }
+}
+
+/* ---------------- גיבויים יומיים ----------------
+   פעם ביום נשמר עותק של קובצי הנתונים (מעשר, תרופות, חשבוניות) בתיקייה "גיבויי אפליקציות" בדרייב,
+   בשם כמו maaser_2026-12-15.json. עותק נשמר רק אם משהו השתנה מאז הגיבוי הקודם.
+   גיבויים ישנים מ-BACKUP_DAYS ימים נמחקים, אבל תמיד נשארים לפחות BACKUP_KEEP האחרונים. */
+const BACKUP_FOLDER = 'גיבויי אפליקציות';
+const BACKUP_DAYS = 90, BACKUP_KEEP = 10;
+const BACKUP_APPS = { maaser: 'maaser_data.json', meds: 'meds_data.json', invoices: 'invoices_data.json' };
+
+function backupFolder_() {
+  const P = PropertiesService.getScriptProperties(), id = P.getProperty('BACKUP_FOLDER_ID');
+  if (id) { try { const f = DriveApp.getFolderById(id); if (!f.isTrashed()) return f; } catch (x) {} }
+  const it = DriveApp.getFoldersByName(BACKUP_FOLDER);
+  const f = it.hasNext() ? it.next() : DriveApp.createFolder(BACKUP_FOLDER);
+  P.setProperty('BACKUP_FOLDER_ID', f.getId());
+  return f;
+}
+// כל הגיבויים של אפליקציה, מהחדש לישן
+function backupFiles_(app) {
+  const out = [], it = backupFolder_().getFiles();
+  while (it.hasNext()) { const f = it.next(); if (f.getName().indexOf(app + '_') === 0) out.push(f); }
+  out.sort(function (a, b) { return b.getDateCreated() - a.getDateCreated(); });
+  return out;
+}
+// שומר עותק של קובץ הנתונים. tag: תוספת לשם (למשל 'לפני-שחזור'). force: גם אם לא השתנה
+function backupOne_(app, tag, force) {
+  const it = DriveApp.getFilesByName(BACKUP_APPS[app]);
+  if (!it.hasNext()) return null;
+  const body = it.next().getBlob().getDataAsString('UTF-8');
+  const P = PropertiesService.getScriptProperties(), hash = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, body, Utilities.Charset.UTF_8));
+  if (!force && P.getProperty('bk_hash_' + app) === hash) return null;
+  const name = app + '_' + Utilities.formatDate(new Date(), 'Asia/Jerusalem', tag ? 'yyyy-MM-dd_HHmm' : 'yyyy-MM-dd') + (tag ? '_' + tag : '') + '.json';
+  const old = backupFolder_().getFilesByName(name);
+  while (old.hasNext()) old.next().setTrashed(true); // אותו יום: מחליפים את העותק
+  const f = backupFolder_().createFile(name, body, MimeType.PLAIN_TEXT);
+  P.setProperty('bk_hash_' + app, hash);
+  return f;
+}
+function backupPrune_(app) {
+  const cut = Date.now() - BACKUP_DAYS * 864e5;
+  backupFiles_(app).forEach(function (f, i) { if (i >= BACKUP_KEEP && f.getDateCreated().getTime() < cut) f.setTrashed(true); });
+}
+// רץ מתוך hourly: פעם ביום (הריצה הראשונה אחרי חצות) מגבה את כל האפליקציות
+function backupDaily_() {
+  const P = PropertiesService.getScriptProperties(), day = Utilities.formatDate(new Date(), 'Asia/Jerusalem', 'yyyy-MM-dd');
+  if (P.getProperty('bk_day') === day) return;
+  Object.keys(BACKUP_APPS).forEach(function (app) {
+    try { backupOne_(app); backupPrune_(app); } catch (x) { Logger.log('גיבוי ' + app + ' נכשל: ' + x); }
+  });
+  P.setProperty('bk_day', day);
+}
+// רשימת גיבויים להצגה באפליקציה
+function backupList_(app, summarize) {
+  return backupFiles_(app).slice(0, 120).map(function (f) {
+    const o = { id: f.getId(), name: f.getName(), t: f.getDateCreated().getTime() };
+    if (summarize) { try { Object.assign(o, summarize(JSON.parse(f.getBlob().getDataAsString('UTF-8')))); } catch (x) {} }
+    return o;
+  });
+}
+// קורא גיבוי לפי מזהה, רק אם הוא באמת בתיקיית הגיבויים ושייך לאפליקציה
+function backupRead_(app, id) {
+  const f = DriveApp.getFileById(String(id));
+  if (f.getName().indexOf(app + '_') !== 0) throw new Error('not a backup');
+  const ps = f.getParents(), fid = backupFolder_().getId();
+  let ok = false;
+  while (ps.hasNext()) if (ps.next().getId() === fid) ok = true;
+  if (!ok) throw new Error('not a backup');
+  return JSON.parse(f.getBlob().getDataAsString('UTF-8'));
+}
+// מריצים פעם אחת מהעורך כדי לראות שהגיבוי עובד (יוצר גיבוי עכשיו לכל האפליקציות)
+function backupNow() {
+  Object.keys(BACKUP_APPS).forEach(function (app) { const f = backupOne_(app, '', true); Logger.log(app + ': ' + (f ? f.getName() : 'אין קובץ נתונים')); });
 }
 
 // מריצים פעם אחת מהעורך: מאשרים הרשאות, מגדירים בדיקה שעתית ושולחים התראת ניסיון
