@@ -4,6 +4,9 @@
 שימוש:
   VAAD_KEY=<מפתח הקישור> python3 -I tools/vaad_build.py <bank.xlsx> vaad-data.json [preview.json]
 
+אם קובץ הבנק מתחיל אחרי START (למשל רק 3 חודשים אחרונים), התנועות שלפני
+התאריך הראשון בקובץ נלקחות מ-vaad-data.json הקיים (מפוענח עם אותו מפתח).
+
 הנתונים נשמרים מוצפנים (AES-GCM, מפתח שנגזר ב-PBKDF2 מהמפתח שבקישור),
 כך שבמאגר הציבורי יושב רק טקסט מוצפן. רק מי שיש לו את הקישור המלא יכול לקרוא.
 אין כאן מספרי חשבון: הם נמחקים מהתיאורים לפני ההצפנה.
@@ -103,10 +106,15 @@ def fee(mo):
     return f
 
 
+def ds(v):  # תאריך כטקסט dd/mm/yyyy (בקבצים חדשים הבנק שומר תאריך אמיתי)
+    return v.strftime('%d/%m/%Y') if isinstance(v, (datetime.date, datetime.datetime)) else v
+
+
 def read_bank(path):
     ws = openpyxl.load_workbook(path, data_only=True).active
     bal, asof, tx = None, None, []
     for r in ws.iter_rows(values_only=True):
+        r = [ds(c) for c in r]
         if bal is None and r[2] and re.match(r'\d\d/\d\d/\d{4}', str(r[2])) and r[0] and '₪' in str(r[0]):
             bal, asof = num(r[0]), str(r[2])
         if not r[0] or not re.match(r'\d\d/\d\d/\d{4}$', str(r[0])) or r[2] is None: continue
@@ -118,8 +126,16 @@ def read_bank(path):
     return tx, bal, f'{y}-{m}-{d}'
 
 
-def build(path):
+def decrypt(enc, key):
+    b = base64.b64decode
+    k = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=b(enc['salt']), iterations=enc['it']).derive(key.encode())
+    return json.loads(AESGCM(k).decrypt(b(enc['iv']), b(enc['ct']), None))
+
+
+def build(path, prev=None):
     tx, bal, asof = read_bank(path)
+    cut = tx[0]['d'] if tx else START + '-01'  # מכאן והלאה – מקובץ הבנק; לפני – מהנתונים הקודמים
+    if cut[:7] <= START: prev = None
     last = (datetime.date.fromisoformat(asof).replace(day=1) - datetime.timedelta(days=1)).strftime('%Y-%m')
     charged = months(START, last)  # נגבה עד החודש האחרון שהסתיים
     T = {i: dict(id=i, n=n, pay=[], extra=[], nodata=i in NODATA) for i, n in TENANTS}
@@ -143,6 +159,20 @@ def build(path):
             txt = t['desc'] + ' ' + t['info']
             cat = next((c for k, c in CATS if k in txt), 'אחר')
             ex.append(dict(d=t['d'], a=t['out'], c=cat, f=clean(t['info']) or t['desc']))
+    p_inc = p_out = 0
+    if prev:  # תנועות בנק שלפני תחילת הקובץ החדש
+        manual = {(i, dt, a) for i, dt, a, f in MANUAL_PAY}
+        for pt in prev['tenants']:
+            for x in pt['pay']:
+                if x['d'] < cut and not x.get('cr') and (pt['id'], x['d'], x['a']) not in manual:
+                    T[pt['id']]['pay'].append(dict(d=x['d'], a=x['a'])); p_inc += x['a']
+            for x in pt.get('extra', []):
+                if x['d'] < cut: T[pt['id']]['extra'].append(x); p_inc += x['a']
+        for x in prev['unknown']:
+            if x['d'] < cut: unknown.append(x); p_inc += x['a']
+        for x in prev['ex']:
+            if x['d'] < cut: ex.append(x); p_out += x['a']
+        ex.sort(key=lambda e: e['d'])
     for i, dt, a, f in MANUAL_PAY:
         if not any(p['d'] == dt and p['a'] == a for p in T[i]['pay']):
             T[i]['pay'].append(dict(d=dt, a=a, f=f))
@@ -162,8 +192,8 @@ def build(path):
         x['owed'] = op + sum(fee(m) for m in charged if m >= fr)
         x['bal'] = round(x['paid'] - x['owed'], 2)   # שלילי = חוב, חיובי = זכות
         tenants.append(x)
-    inc = sum(t['inn'] for t in tx if t['d'][:7] >= START)
-    out = sum(t['out'] for t in tx if t['d'][:7] >= START)
+    inc = p_inc + sum(t['inn'] for t in tx if t['d'][:7] >= START)
+    out = p_out + sum(t['out'] for t in tx if t['d'][:7] >= START)
     return dict(title=TITLE, asof=asof, bal=bal, start=START, last=last,
                 fees=[dict(f=a, v=b) for a, b in FEES], months=charged,
                 feeBy={m: fee(m) for m in months(START, asof[:7])},
@@ -182,7 +212,8 @@ def encrypt(obj, key):
 if __name__ == '__main__':
     key = os.environ.get('VAAD_KEY', '')
     if len(key) < 16: sys.exit('VAAD_KEY חסר או קצר מדי')
-    data = build(sys.argv[1])
+    prev = decrypt(json.load(open(sys.argv[2])), key) if os.path.exists(sys.argv[2]) else None
+    data = build(sys.argv[1], prev)
     json.dump(encrypt(data, key), open(sys.argv[2], 'w'))
     if len(sys.argv) > 3: json.dump(data, open(sys.argv[3], 'w'), ensure_ascii=False, indent=1)
     for t in data['tenants']:
