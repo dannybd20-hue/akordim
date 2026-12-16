@@ -239,7 +239,7 @@ function send_(d, me) {
   ch.reads[me] = t; Ch.sh.getRange(ch.row, 7).setValue(JSON.stringify(ch.reads));
   bumpIds_(parts_(ch));
   try { push_(parts_(ch).filter(p => p !== me), pinfo_(ch, nm_(me, U), text, kind)); } catch (x) {}
-  if (!kind && text && isBot_(ch)) try { botQ_({ id, c: ch.id, f: me, x: text, t }); } catch (x) {}
+  if (!kind && text && (isBot_(ch) || isMe_(ch))) try { botQ_({ id, c: ch.id, f: me, x: text, t, me: isMe_(ch) && me === 'a' ? 1 : 0 }); } catch (x) {}
   return out_({ ok: true, msg: Object.assign({ id, c: ch.id, f: me, x: text, t }, meta, kind ? { k: kind } : {}) });
 }
 
@@ -518,6 +518,20 @@ function waRows_() {
 // ---------- בוט תחבורה: קבוצה באפליקציה בשם "בוט תחבורה". השאלות עוברות לסוכן במחשב, והתשובות חוזרות לקבוצה ----------
 const BOT_GROUP = 'בוט תחבורה';
 function isBot_(ch) { return ch.type === 'g' && waNorm_(ch.name) === waNorm_(BOT_GROUP); }
+// "העוזר שלי": שיחה פרטית של המנהל עם הסוכן שבמחשב. אין בה משתתפים, רק המנהל רואה ומקבל התראה
+const ME_NAME = '🤖 העוזר שלי';
+function isMe_(ch) { return ch.type === 'g' && ch.id === PropertiesService.getScriptProperties().getProperty('meChat') && !ch.members.length; }
+function meChat_(ss, U) {
+  const lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    const Ch = chats_(ss, U), ex = Ch.list.find(x => x.active && isMe_(x));
+    if (ex) return ex;
+    const id = 'g:' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+    Ch.sh.appendRow([id, 'g', ME_NAME, '', Date.now(), true, '{}']);
+    PropertiesService.getScriptProperties().setProperty('meChat', id);
+    return { id, type: 'g', name: ME_NAME, members: [], active: true };
+  } finally { lock.releaseLock(); }
+}
 function botQ_(q) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { const L = JSON.parse(C().get('botq') || '[]'); L.push(q); C().put('botq', JSON.stringify(L.slice(-30)), 21600); }
@@ -533,18 +547,19 @@ function botAgent_(d) {
   }
   const text = cut_(d.text, MAX_TEXT).trim();
   if (!text) return out_({ ok: false, error: 'empty' });
-  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = Ch.list.find(x => x.id === String(d.chat) && x.active);
-  if (!ch || !isBot_(ch)) return out_({ ok: false, error: 'nochat' });
-  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6), meta = { wf: '🤖 בוט תחבורה', bot: 1 };
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = d.a === 'me_send' ? meChat_(ss, U) : Ch.list.find(x => x.id === String(d.chat) && x.active);
+  const mine = !!ch && (d.a === 'me_send' || isMe_(ch)), who = mine ? ME_NAME : '🤖 בוט תחבורה';
+  if (!ch || !(mine || isBot_(ch))) return out_({ ok: false, error: 'nochat' });
+  const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6), meta = { wf: who, bot: 1 };
   if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120) });
   ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
   bumpIds_(parts_(ch));
-  try { push_(parts_(ch), pinfo_(ch, '🤖 בוט תחבורה', text, '')); } catch (x) {}
+  try { push_(parts_(ch), pinfo_(ch, who, text, '')); } catch (x) {}
   return out_({ ok: true, id });
 }
 function waAgent_(d) {
   if (String(d.waKey) !== waKey_()) return out_({ ok: false, error: 'auth' });
-  if (d.a === 'bot_poll' || d.a === 'bot_reply') return botAgent_(d);
+  if (d.a === 'bot_poll' || d.a === 'bot_reply' || d.a === 'me_send') return botAgent_(d);
   C().put('waSeen', String(Date.now()), 21600);
   const W = waRows_();
   if (d.a === 'wa_chats') {
