@@ -136,8 +136,8 @@ def build(path, prev=None):
     tx, bal, asof = read_bank(path)
     cut = tx[0]['d'] if tx else START + '-01'  # מכאן והלאה – מקובץ הבנק; לפני – מהנתונים הקודמים
     if cut[:7] <= START: prev = None
-    last = (datetime.date.fromisoformat(asof).replace(day=1) - datetime.timedelta(days=1)).strftime('%Y-%m')
-    charged = months(START, last)  # נגבה עד החודש האחרון שהסתיים
+    last = asof[:7]
+    charged = months(START, last)  # דמי הוועד נגבים מתחילת החודש, כולל החודש הנוכחי
     T = {i: dict(id=i, n=n, pay=[], extra=[], nodata=i in NODATA) for i, n in TENANTS}
     unknown, ex = [], []
     for t in tx:
