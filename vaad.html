@@ -38,7 +38,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:Heebo,system-ui,s
 .arr{color:var(--mut);font-weight:900;flex:none}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .cb{border:3px solid var(--c2);border-radius:18px;padding:14px 14px 12px;text-align:start;font:inherit;cursor:pointer;color:var(--tx);background:var(--card);box-shadow:0 4px 12px #0f172a0f;display:flex;flex-direction:column;min-height:132px}
-.cb:active{transform:scale(.98)}.cb.lk{cursor:default}.cb.lk:active{transform:none}
+.cb:active{transform:scale(.98)}.cb.lk{cursor:default}.yrs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}.yrs button{border:1px solid var(--bd);background:var(--card);color:var(--tx);border-radius:99px;padding:6px 16px;font:700 14px Heebo,sans-serif;cursor:pointer}.yrs button.on{background:var(--pr);color:#fff;border-color:var(--pr)}.cb.lk:active{transform:none}
 .cb.big{--c1:#ef4444;--c2:#dc2626}.cb.mid{--c1:#fb923c;--c2:#ea580c}.cb.ok{--c1:#4ade80;--c2:#16a34a}.cb.cr{--c1:#60a5fa;--c2:#2563eb}.cb.nd{--c1:#94a3b8;--c2:#475569}
 .cb h3{margin:0;font:800 18px Rubik,Heebo,sans-serif}
 .cb .lbl{font-size:12.5px;font-weight:700;color:var(--mut);margin-top:auto}
@@ -211,15 +211,30 @@ function viewTenant(id){
     ${rows}
     <p class="note" style="margin:10px 0 0">מצב: מינוס = חוב, פלוס = שולם מראש. לחיצה על שנה פותחת אותה.</p></div>`+ex;
 }
+/* הוצאות והכנסות: לפי שנה או הכל. ההכנסות לשנה = העברות בבנק (תשלומי דיירים, תשלומים מיוחדים והעברות שלא זוהו),
+   בלי זיכויים ותשלומים ידניים שלא עברו בבנק */
+let EXY=lg('vaad_exy')||'all';
+function setExY(y){EXY=y;lp('vaad_exy',y);route()}
+function incOf(y){let n=0;const ok=d=>y==='all'||d.slice(0,4)===y;
+  D.tenants.forEach(t=>{t.pay.forEach(p=>{if(!p.cr&&!p.f&&ok(p.d))n+=p.a});(t.extra||[]).forEach(x=>{if(ok(x.d))n+=x.a})});
+  (D.unknown||[]).forEach(u=>{if(ok(u.d))n+=u.a});return n}
 function viewEx(){
-  const by={};D.ex.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
+  const years=[...new Set(D.ex.map(e=>e.d.slice(0,4)))].sort().reverse();
+  if(EXY!=='all'&&!years.includes(EXY))EXY='all';
+  const E=EXY==='all'?D.ex:D.ex.filter(e=>e.d.slice(0,4)===EXY);
+  const by={};E.forEach(e=>by[e.c]=(by[e.c]||0)+e.a);
   const C=Object.entries(by).sort((a,b)=>b[1]-a[1]),mx=C[0]?C[0][1]:1;
-  const bars=C.map(([c,a])=>`<div class="bar"><b>${esc(c)}</b><i style="width:${Math.max(4,a/mx*100)}%"></i><span>${ils(a)}</span></div>`).join('');
-  const G=[];D.ex.forEach(e=>{const k=e.d.slice(0,7);let g=G[G.length-1];if(!g||g.k!==k)G.push(g={k,t:0,L:[]});g.t+=e.a;g.L.push(e)});
+  const bars=C.map(([c,a])=>`<div class="bar"><b>${esc(c)}</b><i style="width:${Math.max(4,a/mx*100)}%"></i><span>${ils(a)}</span></div>`).join('')||'<p class="note">אין הוצאות בתקופה הזו.</p>';
+  const G=[];E.forEach(e=>{const k=e.d.slice(0,7);let g=G[G.length-1];if(!g||g.k!==k)G.push(g={k,t:0,L:[]});g.t+=e.a;g.L.push(e)});
   const list=G.map(g=>`<div class="mo"><span>${mName(g.k)}</span><span>${ils(g.t)}</span></div><table>${g.L.map(e=>`<tr><td style="width:62px">${dd(e.d).slice(0,5)}</td><td>${esc(e.c)}${e.f&&e.f!==e.c?'<br><small style="color:var(--mut)">'+esc(e.f)+'</small>':''}</td><td class="n">${ils(e.a)}</td></tr>`).join('')}</table>`).join('');
-  return tabs('e')+`<div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>📥 נכנס</span><b>${ils(D.inc)}</b></div><div class="st"><span>📤 יצא</span><b>${ils(D.out)}</b></div><div class="st"><span>💰 יתרה היום</span><b>${ils(D.bal)}</b></div></div>
-  <p class="note">מ${mName(D.start)} עד ${dd(D.asof)}.</p>
-  <div class="card"><h2>📊 לאן הלך הכסף</h2>${bars}</div><div class="card"><h2>📋 כל ההוצאות</h2>${list}</div>`;
+  const all=EXY==='all',inc=all?D.inc:incOf(EXY),out=all?D.out:E.reduce((s,e)=>s+e.a,0);
+  const pick=`<div class="yrs">${['all',...years].map(y=>`<button class="${y===EXY?'on':''}" onclick="setExY('${y}')">${y==='all'?'הכל':y}</button>`).join('')}</div>`;
+  const third=all?`<div class="st"><span>💰 יתרה היום</span><b>${ils(D.bal)}</b></div>`:`<div class="st"><span>${inc-out>=0?'➕ נשאר בשנה':'➖ חסר בשנה'}</span><b>${ils(inc-out)}</b></div>`;
+  const yS=EXY+'-01',yE=EXY+'-12';
+  const range=all?`מ${mName(D.start)} עד ${dd(D.asof)}.`:`שנת ${EXY}: מ${mName(D.start>yS.slice(0,7)?D.start:yS.slice(0,7))} עד ${EXY===D.asof.slice(0,4)?dd(D.asof):mName(yE)}.`;
+  return tabs('e')+pick+`<div class="stats" style="grid-template-columns:repeat(3,1fr);margin-bottom:12px"><div class="st"><span>📥 נכנס</span><b>${ils(inc)}</b></div><div class="st"><span>📤 יצא</span><b>${ils(out)}</b></div>${third}</div>
+  <p class="note">${range}</p>
+  <div class="card"><h2>📊 לאן הלך הכסף${all?'':' ב-'+EXY}</h2>${bars}</div><div class="card"><h2>📋 ${all?'כל ההוצאות':'ההוצאות ב-'+EXY}</h2>${list}</div>`;
 }
 function adminBar(){
   if(!ADMIN)return '';
