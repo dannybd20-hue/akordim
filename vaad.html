@@ -38,7 +38,7 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:Heebo,system-ui,s
 .arr{color:var(--mut);font-weight:900;flex:none}
 .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
 .cb{border:3px solid var(--c2);border-radius:18px;padding:14px 14px 12px;text-align:start;font:inherit;cursor:pointer;color:var(--tx);background:var(--card);box-shadow:0 4px 12px #0f172a0f;display:flex;flex-direction:column;min-height:132px}
-.cb:active{transform:scale(.98)}
+.cb:active{transform:scale(.98)}.cb.lk{cursor:default}.cb.lk:active{transform:none}
 .cb.big{--c1:#ef4444;--c2:#dc2626}.cb.mid{--c1:#fb923c;--c2:#ea580c}.cb.ok{--c1:#4ade80;--c2:#16a34a}.cb.cr{--c1:#60a5fa;--c2:#2563eb}.cb.nd{--c1:#94a3b8;--c2:#475569}
 .cb h3{margin:0;font:800 18px Rubik,Heebo,sans-serif}
 .cb .lbl{font-size:12.5px;font-weight:700;color:var(--mut);margin-top:auto}
@@ -182,17 +182,23 @@ function feeNote(){return D.fees.map((f,i)=>{const n=D.fees[i+1],to=n?prevM(n.f)
 function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}return y+'-'+String(mo).padStart(2,'0')}
 
 function lvl(t){return t.nodata?'nd':t.bal<-1000?'big':t.bal<-0.5?'mid':t.bal>0.5?'cr':'ok'}
+/* דייר רואה רק את הפירוט שלו (לפי השם שבחר בכניסה הראשונה). הוועד (ADMIN) רואה הכול */
+const meName=()=>lg('vaad_me').split(' · ')[0];
+const canSee=t=>ADMIN||!API||t.n===meName();
+function noPeek(){toast('🔒 אפשר לראות רק את הפירוט שלך')}
 function card(t){const v=lvl(t),pct=t.owed?Math.min(100,t.paid/t.owed*100):100;
   const [l,val]=v==='big'||v==='mid'?['חוב',ils(-t.bal)]:v==='cr'?['זכות',ils(t.bal)]:v==='nd'?['','ממתין']:['','✓ מעודכן'];
-  return `<button class="cb ${v}" onclick="location.hash='t-${t.id}'"><h3>${esc(t.n)}</h3><span class="lbl">${l}</span><span class="val">${val}</span><div class="pb2"><i style="width:${pct}%"></i></div><small>שילם ${Math.round(pct)}% מהחיוב</small></button>`}
+  const mine=!ADMIN&&API&&t.n===meName();
+  return `<button class="cb ${v}${canSee(t)?'':' lk'}" onclick="${canSee(t)?`location.hash='t-${t.id}'`:'noPeek()'}"><h3>${esc(t.n)}${mine?' <small style="font-size:12px;color:var(--ac)">(אני)</small>':''}</h3><span class="lbl">${l}</span><span class="val">${val}</span><div class="pb2"><i style="width:${pct}%"></i></div><small>שילם ${Math.round(pct)}% מהחיוב</small></button>`}
 function viewTenants(){
   const T=[...D.tenants].sort((a,b)=>a.bal-b.bal);
-  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}. לחיצה על דייר מציגה פירוט לפי חודשים.</p>
+  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}. ${ADMIN||!API?'לחיצה על דייר מציגה פירוט לפי חודשים.':D.tenants.some(t=>t.n===meName())?'לחיצה על הכרטיס שלך מציגה את הפירוט שלך לפי חודשים.':'פירוט לפי חודשים מוצג רק לדייר עצמו.'}</p>
   <div class="legend"><span><i style="background:#dc2626"></i>חוב מעל ₪1,000</span><span><i style="background:#ea580c"></i>חוב עד ₪1,000</span><span><i style="background:#16a34a"></i>מעודכן</span><span><i style="background:#2563eb"></i>שילם מראש</span></div>
   <div class="cards">${T.map(card).join('')}</div>`;
 }
 function viewTenant(id){
   const t=D.tenants.find(x=>x.id===id);if(!t)return viewTenants();
+  if(!canSee(t))return `<button class="back" onclick="location.hash=''">→ חזרה לכל הדיירים</button><div class="card"><h2>🔒 ${esc(t.n)}</h2><p class="note">אפשר לראות רק את הפירוט שלך.</p></div>`;
   const back='<button class="back" onclick="location.hash=\'\'">→ חזרה לכל הדיירים</button>';
   if(t.nodata)return back+`<div class="card"><h2>${esc(t.n)} ${chip(t)}</h2><p class="note">התשלומים של ${esc(t.n)} לא עוברים דרך חשבון הבנק של הוועד, ולכן עוד לא מופיעים כאן. הוועד יעדכן.</p></div>`;
   const L=ledger(t).reverse(),Y=[];L.forEach(r=>{const y=r.open?'קודם':r.m.slice(0,4);let g=Y[Y.length-1];if(!g||g.y!==y)Y.push(g={y,L:[],ch:0,pd:0});g.L.push(r);g.ch+=r.ch;g.pd+=r.pd});
