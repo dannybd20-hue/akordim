@@ -81,13 +81,14 @@ tr.cur td{color:var(--mut);font-style:italic}
 @keyframes sp{to{transform:rotate(360deg)}}
 .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:10px 18px;border-radius:12px;font-weight:700;display:none}
 @media (max-width:620px){.cards{grid-template-columns:1fr 1fr}.cb .val{font-size:22px}.stats{grid-template-columns:1fr 1fr}.st b{font-size:19px}.grid{grid-template-columns:1fr 1fr}.tn h3{font-size:16px}.bar b{width:105px;font-size:13px}}
+.fl{display:block;font-weight:700;margin:8px 0}.fl input{display:block;width:100%;margin-top:4px;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit;background:var(--bg);color:var(--tx)}
 </style>
 </head>
 <body>
 <div id="M"><div class="msg"><div class="spin"></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
-/* לוח ועד הבית: לצפייה בלבד. אין כאן שום כפתור שמשנה נתונים.
+/* לוח ועד הבית: לצפייה בלבד. היחיד שמוסיף משהו: חבר ועד (BUYERS) שולח קניות לבניין לאישור הוועד.
    הנתונים מוצפנים בקובץ vaad-data.json; המפתח מגיע בקישור (#k=...) ונשמר במכשיר.
    החלק שאחרי # לא נשלח לשום שרת. העדכון נעשה רק אצל הוועד (tools/vaad_build.py). */
 const $=id=>document.getElementById(id);
@@ -133,8 +134,47 @@ async function load(){
   let o;try{o=await fetch('vaad-data.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json())}
   catch(e){msg('<h2>🏢 לוח ועד הבית</h2><p>אין חיבור לאינטרנט. נסה שוב בעוד רגע.</p>');return}
   try{D=await decrypt(o,KEY)}catch(e){msg(`<h2>🏢 לוח ועד הבית</h2><p>הקישור כבר לא בתוקף. בקש מהוועד את הקישור החדש.</p>${ADMIN?keyForm():''}`);return}
-  document.title=D.title;if(API&&!ADMIN&&!lg('vaad_me'))return askMe();route();startHits();
+  document.title=D.title;MERGED=false;if(BUYS)mergeBuys();loadBuys();if(API&&!ADMIN&&!lg('vaad_me'))return askMe();route();startHits();
 }
+/* קניות לבניין: וויד מוסיף סכום על מה שקנה, הוועד מאשר (במייל או כאן), ורק אחרי אישור זה נכנס לו כזיכוי */
+const BUYERS=['וויד'];
+let KH='',BUYS=null,MERGED=false;
+async function sha(s){return [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)))].map(b=>b.toString(16).padStart(2,'0')).join('')}
+const isBuyer=()=>!ADMIN&&BUYERS.includes(meName());
+async function loadBuys(){if(!API)return;if(!KH)KH=await sha(KEY);
+  let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify({a:'buys',kh:KH})}).then(r=>r.json())}catch(e){return}
+  if(!r.ok)return;BUYS=r.buys||[];mergeBuys();if(ADMIN||lg('vaad_me'))route()}
+function mergeBuys(){if(MERGED||!BUYS)return;MERGED=true;
+  BUYS.filter(b=>b.s==='a').forEach(b=>{const t=D.tenants.find(x=>x.n===b.w);if(!t)return;
+    t.pay.push({d:b.d,a:b.a,f:'קנייה לבניין: '+b.f,cr:1});t.pay.sort((x,y)=>x.d<y.d?-1:1);
+    t.paid=Math.round((t.paid+b.a)*100)/100;t.bal=Math.round((t.paid-t.owed)*100)/100})}
+const ST={p:['⏳ ממתין לאישור','#ea580c'],a:['✅ אושר','#16a34a'],r:['❌ לא אושר','#dc2626']};
+function buyRow(b,act){return `<div style="padding:8px 0;border-bottom:1px solid var(--bd)"><div style="display:flex;justify-content:space-between;gap:8px"><b>${esc(b.f)}</b><b>${ils(b.a)}</b></div>
+  <small style="color:var(--mut)">${dd(b.d)}${act?' · '+esc(b.w):''} · <span style="color:${ST[b.s][1]};font-weight:700">${ST[b.s][0]}</span></small>
+  ${act&&b.s==='p'?`<div class="adm" style="margin-top:6px"><button onclick="decide('${b.id}',1)" style="background:#16a34a">✅ לאשר</button><button onclick="decide('${b.id}',0)" style="background:#dc2626">❌ לדחות</button></div>`:''}</div>`}
+function buyBtn(){return isBuyer()?`<button class="cb cr" style="width:100%;margin-bottom:12px;text-align:center" onclick="location.hash='buy'"><h3>🛒 הוספת קנייה לבניין</h3><small>קנית משהו לבניין? רשום כאן, ואחרי אישור הוועד זה ייכנס לך כזיכוי</small></button>`:''}
+function viewBuy(){
+  if(!isBuyer())return viewTenants();
+  const mine=(BUYS||[]).filter(b=>b.w===meName()).sort((a,b)=>b.t-a.t),today=new Date().toISOString().slice(0,10);
+  return `<button class="back" onclick="location.hash=''">→ חזרה ללוח</button><div class="card"><h2>🛒 הוספת קנייה לבניין</h2>
+  <p class="note">הסכום יישלח לוועד לאישור. אחרי האישור הוא ייכנס לך כזיכוי בדמי הוועד.</p>
+  <label class="fl">מה קנית?<input id="bF" maxlength="120" placeholder="למשל: נורות לחדר המדרגות"></label>
+  <label class="fl">סכום (₪)<input id="bA" type="number" inputmode="decimal" min="1" step="0.01" placeholder="0"></label>
+  <label class="fl">תאריך הקנייה<input id="bD" type="date" max="${today}" value="${today}"></label>
+  <div class="adm"><button id="bGo" onclick="sendBuy()">📤 שליחה לאישור</button></div></div>
+  <div class="card"><h2>📋 הקניות שלי</h2>${BUYS===null?'<div class="spin"></div>':mine.map(b=>buyRow(b)).join('')||'<p class="note" style="margin:0">עוד לא נשלחו קניות.</p>'}</div>`;
+}
+async function sendBuy(){
+  const f=$('bF').value.trim(),a=+$('bA').value,d=$('bD').value;
+  if(!f)return toast('כתוב מה קנית');if(!(a>0))return toast('כתוב סכום');if(!d||d>new Date().toISOString().slice(0,10))return toast('בחר תאריך');
+  const btn=$('bGo');btn.disabled=true;btn.textContent='שולח…';
+  if(!KH)KH=await sha(KEY);
+  let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify({a:'buy',kh:KH,w:meName(),n:lg('vaad_me'),amt:a,f,d})}).then(r=>r.json())}catch(e){r={ok:false,error:'net'}}
+  if(!r.ok){btn.disabled=false;btn.textContent='📤 שליחה לאישור';return toast(r.error==='net'?'אין חיבור, נסה שוב':'השליחה לא הצליחה')}
+  toast('נשלח לאישור הוועד ✓');BUYS=null;MERGED=false;load()}
+async function decide(id,ok){const pw=sessionStorage.getItem('hub_admin')||lg('hub_admin');if(!pw)return toast('אין סיסמה ראשית במכשיר הזה');
+  let r;try{r=await fetch(API,{method:'POST',body:JSON.stringify({a:'decide',admin:pw,id,ok:!!ok})}).then(r=>r.json())}catch(e){r={ok:false}}
+  if(!r.ok)return toast(r.error==='password'?'הסיסמה לא תואמת':'לא הצליח, נסה שוב');toast(ok?'אושר ✓':'נדחה');BUYS=null;MERGED=false;load()}
 function keyForm(){return `<p style="margin-top:16px"><input id="kIn" placeholder="הדבק כאן את הקישור" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--bd);font:inherit"></p><div class="adm"><button onclick="setKey()">פתיחה</button></div>`}
 function setKey(){const v=$('kIn').value.trim(),m=/k=([\w-]+)/.exec(v);lp('vaad_key',m?m[1]:v);load()}
 
@@ -195,7 +235,7 @@ function viewTenants(){
   const T=[...D.tenants].sort((a,b)=>a.bal-b.bal);
   return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}. ${ADMIN||!API||VAAD.includes(meName())?'לחיצה על דייר מציגה פירוט לפי חודשים.':D.tenants.some(t=>t.n===meName())?'לחיצה על הכרטיס שלך מציגה את הפירוט שלך לפי חודשים.':'פירוט לפי חודשים מוצג רק לדייר עצמו.'}</p>
   <div class="legend"><span><i style="background:#dc2626"></i>חוב מעל ₪1,000</span><span><i style="background:#ea580c"></i>חוב עד ₪1,000</span><span><i style="background:#16a34a"></i>מעודכן</span><span><i style="background:#2563eb"></i>שילם מראש</span></div>
-  <div class="cards">${T.map(card).join('')}</div>`;
+  ${buyBtn()}<div class="cards">${T.map(card).join('')}</div>`;
 }
 function viewTenant(id){
   const t=D.tenants.find(x=>x.id===id);if(!t)return viewTenants();
@@ -239,7 +279,9 @@ function viewEx(){
 function adminBar(){
   if(!ADMIN)return '';
   const un=D.unknown.length?`<div class="card"><h2>❓ העברות שלא זוהו (רק אתה רואה)</h2>${D.unknown.map(u=>`<div>${dd(u.d)} · ${ils(u.a)} · ${esc(u.f)}</div>`).join('')}</div>`:'';
-  return un+`<div class="adm"><button onclick="location.hash='msg'" style="background:#25d366">📋 הודעת חובות לוואטסאפ</button><button onclick="share()">📤 שליחת הקישור לדיירים</button><button class="sec" onclick="copyLink()">🔗 העתקת הקישור</button><button class="sec" onclick="goHome()">🏠 לאפליקציות</button></div>`;
+  const pend=(BUYS||[]).filter(b=>b.s==='p'),done=(BUYS||[]).filter(b=>b.s!=='p').sort((a,b)=>b.dt-a.dt).slice(0,5);
+  const bu=pend.length||done.length?`<div class="card"><h2>🛒 קניות לבניין${pend.length?` – ${pend.length} לאישור`:''}</h2>${pend.map(b=>buyRow(b,1)).join('')}${done.length?`<p class="note" style="margin:10px 0 4px">אחרונים:</p>${done.map(b=>buyRow(b,1)).join('')}`:''}</div>`:'';
+  return un+bu+`<div class="adm"><button onclick="location.hash='msg'" style="background:#25d366">📋 הודעת חובות לוואטסאפ</button><button onclick="share()">📤 שליחת הקישור לדיירים</button><button class="sec" onclick="copyLink()">🔗 העתקת הקישור</button><button class="sec" onclick="goHome()">🏠 לאפליקציות</button></div>`;
 }
 function debtMsg(withLink){
   const ils2=n=>Math.round(n).toLocaleString('he-IL')+' ₪';
@@ -269,6 +311,7 @@ function share(){const t=`שלום לדיירי ${D.title} 👋\nזה לוח ו�
 function goHome(){try{sessionStorage.removeItem('gate_vaad')}catch(e){}location.href='./'}
 function route(){
   if(!D)return;const h=location.hash.slice(1);
+  if(h==='buy'&&isBuyer()){$('M').innerHTML=head()+viewBuy()+'</div>';return}
   if(h==='msg'&&ADMIN){$('M').innerHTML=head()+viewMsg()+'</div>';return}
   const body=h==='ex'?viewEx():h==='in'&&ADMIN?viewIns():h.startsWith('t-')?viewTenant(h.slice(2)):viewTenants();
   $('M').innerHTML=head()+body+adminBar()+'</div>';
