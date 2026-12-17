@@ -184,7 +184,8 @@ function prevM(m){let[y,mo]=m.split('-').map(Number);mo--;if(!mo){y--;mo=12}retu
 function lvl(t){return t.nodata?'nd':t.bal<-1000?'big':t.bal<-0.5?'mid':t.bal>0.5?'cr':'ok'}
 /* דייר רואה רק את הפירוט שלו (לפי השם שבחר בכניסה הראשונה). הוועד (ADMIN) רואה הכול */
 const meName=()=>lg('vaad_me').split(' · ')[0];
-const canSee=t=>ADMIN||!API||t.n===meName();
+const VAAD=['וויד']; // חברי ועד: רואים את הפירוט של כל הדיירים
+const canSee=t=>ADMIN||!API||VAAD.includes(meName())||t.n===meName();
 function noPeek(){toast('🔒 אפשר לראות רק את הפירוט שלך')}
 function card(t){const v=lvl(t),pct=t.owed?Math.min(100,t.paid/t.owed*100):100;
   const [l,val]=v==='big'||v==='mid'?['חוב',ils(-t.bal)]:v==='cr'?['זכות',ils(t.bal)]:v==='nd'?['','ממתין']:['','✓ מעודכן'];
@@ -192,7 +193,7 @@ function card(t){const v=lvl(t),pct=t.owed?Math.min(100,t.paid/t.owed*100):100;
   return `<button class="cb ${v}${canSee(t)?'':' lk'}" onclick="${canSee(t)?`location.hash='t-${t.id}'`:'noPeek()'}"><h3>${esc(t.n)}${mine?' <small style="font-size:12px;color:var(--ac)">(אני)</small>':''}</h3><span class="lbl">${l}</span><span class="val">${val}</span><div class="pb2"><i style="width:${pct}%"></i></div><small>שילם ${Math.round(pct)}% מהחיוב</small></button>`}
 function viewTenants(){
   const T=[...D.tenants].sort((a,b)=>a.bal-b.bal);
-  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}. ${ADMIN||!API?'לחיצה על דייר מציגה פירוט לפי חודשים.':D.tenants.some(t=>t.n===meName())?'לחיצה על הכרטיס שלך מציגה את הפירוט שלך לפי חודשים.':'פירוט לפי חודשים מוצג רק לדייר עצמו.'}</p>
+  return tabs('t')+`<p class="note">דמי ועד: ${feeNote()}. מחושב עד ${mName(D.last)}. ${ADMIN||!API||VAAD.includes(meName())?'לחיצה על דייר מציגה פירוט לפי חודשים.':D.tenants.some(t=>t.n===meName())?'לחיצה על הכרטיס שלך מציגה את הפירוט שלך לפי חודשים.':'פירוט לפי חודשים מוצג רק לדייר עצמו.'}</p>
   <div class="legend"><span><i style="background:#dc2626"></i>חוב מעל ₪1,000</span><span><i style="background:#ea580c"></i>חוב עד ₪1,000</span><span><i style="background:#16a34a"></i>מעודכן</span><span><i style="background:#2563eb"></i>שילם מראש</span></div>
   <div class="cards">${T.map(card).join('')}</div>`;
 }
