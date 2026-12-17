@@ -532,6 +532,9 @@ function meChat_(ss, U) {
     return { id, type: 'g', name: ME_NAME, members: [], active: true };
   } finally { lock.releaseLock(); }
 }
+// לפיד: קבוצה באפליקציה בשם "הודעות בוט כיבוי". הסוכן כותב אליה מה קורה עם המתנדבים
+const LAPID_GROUP = 'הודעות בוט כיבוי', LAPID_NAME = '🚒 לפיד בית שמש';
+function isLapid_(ch) { return ch.type === 'g' && ch.active && waNorm_(ch.name) === waNorm_(LAPID_GROUP); }
 function botQ_(q) {
   const lock = LockService.getScriptLock(); lock.waitLock(10000);
   try { const L = JSON.parse(C().get('botq') || '[]'); L.push(q); C().put('botq', JSON.stringify(L.slice(-30)), 21600); }
@@ -547,9 +550,9 @@ function botAgent_(d) {
   }
   const text = cut_(d.text, MAX_TEXT).trim();
   if (!text) return out_({ ok: false, error: 'empty' });
-  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), ch = d.a === 'me_send' ? meChat_(ss, U) : Ch.list.find(x => x.id === String(d.chat) && x.active);
-  const mine = !!ch && (d.a === 'me_send' || isMe_(ch)), who = mine ? ME_NAME : '🤖 בוט תחבורה';
-  if (!ch || !(mine || isBot_(ch))) return out_({ ok: false, error: 'nochat' });
+  const ss = ss_(), U = users_(ss), Ch = chats_(ss, U), lap = d.a === 'lapid_send', ch = d.a === 'me_send' ? meChat_(ss, U) : lap ? Ch.list.find(isLapid_) : Ch.list.find(x => x.id === String(d.chat) && x.active);
+  const mine = !!ch && (d.a === 'me_send' || isMe_(ch)), who = lap ? LAPID_NAME : mine ? ME_NAME : '🤖 בוט תחבורה';
+  if (!ch || !(lap || mine || isBot_(ch))) return out_({ ok: false, error: 'nochat' });
   const t = Date.now(), id = t.toString(36) + Math.random().toString(36).slice(2, 6), meta = { wf: who, bot: 1 };
   if (d.rp) Object.assign(meta, { rp: cut_(d.rp, 40), rx: cut_(d.rx, 120), rf: cut_(d.rf, 120) });
   ss.getSheetByName('msgs').appendRow([id, ch.id, 'wa', "'" + text, t, '', '', JSON.stringify(meta)]);
@@ -559,7 +562,7 @@ function botAgent_(d) {
 }
 function waAgent_(d) {
   if (String(d.waKey) !== waKey_()) return out_({ ok: false, error: 'auth' });
-  if (d.a === 'bot_poll' || d.a === 'bot_reply' || d.a === 'me_send') return botAgent_(d);
+  if (d.a === 'bot_poll' || d.a === 'bot_reply' || d.a === 'me_send' || d.a === 'lapid_send') return botAgent_(d);
   C().put('waSeen', String(Date.now()), 21600);
   const W = waRows_();
   if (d.a === 'wa_chats') {
