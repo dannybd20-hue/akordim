@@ -851,11 +851,35 @@ const INVOICES_FILE = 'invoices_data.json';
 
 function invLoad_() {
   const it = DriveApp.getFilesByName(INVOICES_FILE);
-  if (!it.hasNext()) return { f: null, st: { invoices: [], quotes: [], rev: 0 } };
+  if (!it.hasNext()) return { f: null, st: invNorm_({ rev: 0 }) };
   const f = it.next();
-  const st = JSON.parse(f.getBlob().getDataAsString('UTF-8'));
-  st.invoices = st.invoices || []; st.quotes = st.quotes || [];
+  const st = invNorm_(JSON.parse(f.getBlob().getDataAsString('UTF-8')));
   return { f: f, st: st };
+}
+/* מאז דצמבר 2026 גם הצעות המחיר ללקוח, הפרויקטים ופרטי העסק נשמרים כאן בענן ומסונכרנים בין המכשירים.
+   gone: מזהים שנמחקו (כדי שמכשיר ישן לא יחזיר אותם). imp: קבצי הצעות של Claude שכבר נקלטו. */
+function invNorm_(st) {
+  st.invoices = st.invoices || []; st.quotes = st.quotes || [];
+  st.offers = Array.isArray(st.offers) ? st.offers : []; st.projects = Array.isArray(st.projects) ? st.projects : [];
+  st.biz = st.biz && typeof st.biz === 'object' ? st.biz : null;
+  st.gone = st.gone && typeof st.gone === 'object' ? st.gone : {}; st.imp = Array.isArray(st.imp) ? st.imp : [];
+  return st;
+}
+function invDoc_(x) {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return null;
+  const id = String(x.id || '').slice(0, 40);
+  if (!id || JSON.stringify(x).length > 200000) return null;
+  x.id = id; x.updated = Number(x.updated) || 1;
+  return x;
+}
+function invUpsert_(st, key, kind, x) {
+  x = invDoc_(x);
+  if (!x || st.gone[kind + ':' + x.id]) return false;
+  const L = st[key], i = L.findIndex(function (z) { return z.id === x.id; });
+  if (i >= 0 && (Number(L[i].updated) || 0) > x.updated) return false;
+  if (i >= 0 && JSON.stringify(L[i]) === JSON.stringify(x)) return false;
+  if (i >= 0) L[i] = x; else L.unshift(x);
+  return true;
 }
 function invSave_(f, st) {
   st.rev = (st.rev || 0) + 1;
@@ -974,6 +998,22 @@ function invApply_(st, o) {
           if (o.mailUrl && /^https:\/\/mail\.google\.com\//.test(o.mailUrl)) inv.mailUrl = String(o.mailUrl).slice(0, 300);
           changed = true;
         }
+      } else if (o.type === 'offer') {
+        if (invUpsert_(st, 'offers', 'o', o.offer)) changed = true;
+      } else if (o.type === 'proj') {
+        if (invUpsert_(st, 'projects', 'p', o.proj)) changed = true;
+      } else if (o.type === 'biz' && o.biz && typeof o.biz === 'object' && JSON.stringify(o.biz).length < 20000) {
+        const b = o.biz; b.updated = Number(b.updated) || 1;
+        if ((!st.biz || (Number(st.biz.updated) || 0) <= b.updated) && JSON.stringify(st.biz) !== JSON.stringify(b)) { st.biz = b; changed = true; }
+      } else if (o.type === 'imp') {
+        [].concat(o.ids || []).forEach(function (x) { x = String(x).slice(0, 80); if (x && st.imp.indexOf(x) < 0) { st.imp.push(x); changed = true; } });
+      } else if (o.type === 'del' && (o.kind === 'o' || o.kind === 'p')) {
+        const k = o.kind === 'o' ? 'offers' : 'projects', n = st[k].length, id = String(o.id).slice(0, 40);
+        st[k] = st[k].filter(function (x) { return x.id !== id; });
+        if (!st.gone[o.kind + ':' + id]) { st.gone[o.kind + ':' + id] = Date.now(); changed = true; }
+        const g = Object.keys(st.gone);
+        if (g.length > 500) g.sort(function (a, b) { return st.gone[a] - st.gone[b]; }).slice(0, g.length - 500).forEach(function (z) { delete st.gone[z]; });
+        if (st[k].length !== n) changed = true;
       } else if (o.type === 'del') {
         const k = o.kind === 'q' ? 'quotes' : 'invoices', n = st[k].length;
         st[k] = st[k].filter(function (x) { return x.id !== String(o.id); });

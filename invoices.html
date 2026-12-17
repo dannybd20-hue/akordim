@@ -159,7 +159,7 @@ const norm=s=>String(s||'').trim().toLowerCase().replace(/["'׳״]/g,'').replace
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 
-function okSt(x){x=(x&&typeof x==='object')?x:{};return{invoices:Array.isArray(x.invoices)?x.invoices:[],quotes:Array.isArray(x.quotes)?x.quotes:[],rev:typeof x.rev==='number'?x.rev:-1}}
+function okSt(x){x=(x&&typeof x==='object')?x:{};return{invoices:Array.isArray(x.invoices)?x.invoices:[],quotes:Array.isArray(x.quotes)?x.quotes:[],rev:typeof x.rev==='number'?x.rev:-1,imp:Array.isArray(x.imp)?x.imp:[]}}
 let st=(()=>{try{return okSt(JSON.parse(lg('invoices_state')||'null'))}catch(e){return okSt()}})(), pw=lg('inv_pw')||sg('hub_admin')||lg('hub_admin')||'', ai=lg('inv_ai')==='1';
 let view='sum', draft=null, delId=null, busy=false;
 
@@ -168,14 +168,75 @@ async function call(body,ms){const c=new AbortController(),t=setTimeout(()=>c.ab
 function cloud(t,c){const e=$('cloud');e.textContent=t;e.style.color=c||''}
 async function sync(ops){
   if(!pw){$('login').hidden=false;cloud('');return false}
-  cloud(ops&&ops.length?'שומר…':'מסנכרן…');
+  clearTimeout(pendT);const pk=pendSnap(),all=pk.ops.concat(ops||[]);
+  cloud(all.length?'שומר…':'מסנכרן…');
   try{
-    const r=await call({ops:ops||[],rev:ops&&ops.length?-1:st.rev});
+    const r=await call({ops:all,rev:all.length||!cloudOn?-1:st.rev});
+    if(r.ok)pendDone(pk);
     if(!r.ok){if(r.error==='password'){pw='';lp('inv_pw',null);$('login').hidden=false;$('pwErr').textContent='צריך להזין סיסמה';cloud('')}else if(r.error==='locked'){cloud('🔒 יותר מדי ניסיונות. נסה שוב בעוד רבע שעה','#c0392b')}else cloud('⚠️ שגיאה: '+r.error,'#c0392b');return false}
-    if(r.state){st=okSt(r.state);ai=!!r.ai;lp('invoices_state',JSON.stringify(st));lp('inv_ai',ai?'1':null)}
-    $('login').hidden=true;cloud('☁️ מסונכרן בענן','#1e7e48');fill();render();importOffers();return true;
-  }catch(e){cloud('📴 אין חיבור לשרת. אם זו הפעם הראשונה, צריך לעדכן את הסקריפט בגוגל','#b4610e');return false}
+    if(r.state){if(cloudIn(r.state)==='again')return sync();st=okSt(r.state);ai=!!r.ai;lp('invoices_state',JSON.stringify(st));lp('inv_ai',ai?'1':null)}
+    $('login').hidden=true;cloudOk();fill();render();importOffers();return true;
+  }catch(e){cloud(pendN()?'📴 אין חיבור. השינויים שמורים בטלפון ויעלו לענן כשיחזור החיבור':'📴 אין חיבור לשרת. אם זו הפעם הראשונה, צריך לעדכן את הסקריפט בגוגל','#b4610e');return false}
 }
+function cloudOk(){cloud(pendN()?'שומר…':cloudOn?'☁️ הכל מסונכרן בענן':'☁️ מסונכרן בענן','#1e7e48')}
+
+/* ---------- הצעות, פרויקטים ופרטי העסק בענן ----------
+   כל שינוי נכנס לתור (נשמר גם בטלפון), ועולה לענן אחרי שנייה וחצי בלי הקלדה.
+   אם אין חיבור, התור מחכה ועולה בסנכרון הבא. הענן מחזיר את המצב העדכני מכל המכשירים. */
+let cloudOn=false,pendT=null,pend=(()=>{try{const x=JSON.parse(lg('inv_pend')||'{}');return x&&typeof x==='object'?x:{}}catch(e){return{}}})();
+const seen={o:{},p:{},b:''};
+const pendN=()=>Object.keys(pend).length;
+function pendSave(){lp('inv_pend',pendN()?JSON.stringify(pend):null)}
+function pendSnap(){const keys=Object.keys(pend);return{keys,sent:keys.map(k=>JSON.stringify(pend[k])),ops:keys.map(k=>pend[k])}}
+function pendDone(pk){pk.keys.forEach((k,i)=>{if(pend[k]&&JSON.stringify(pend[k])===pk.sent[i])delete pend[k]});pendSave()}
+function queue(k,op){pend[k]=op;pendSave();clearTimeout(pendT);pendT=setTimeout(flush,1500)}
+function track(){
+  offers.forEach(o=>{const j=JSON.stringify(o);if(seen.o[o.id]!==j){seen.o[o.id]=j;queue('o:'+o.id,{type:'offer',offer:o})}});
+  Object.keys(seen.o).forEach(id=>{if(!offers.some(o=>o.id===id)){delete seen.o[id];queue('o:'+id,{type:'del',kind:'o',id})}});
+  projects.forEach(p=>{const j=JSON.stringify(p);if(seen.p[p.id]!==j){seen.p[p.id]=j;queue('p:'+p.id,{type:'proj',proj:p})}});
+  Object.keys(seen.p).forEach(id=>{if(!projects.some(p=>p.id===id)){delete seen.p[id];queue('p:'+id,{type:'del',kind:'p',id})}});
+  const b=JSON.stringify(biz);if(seen.b!==b){seen.b=b;if(!biz.updated){biz.updated=Date.now();seen.b=JSON.stringify(biz)}queue('biz',{type:'biz',biz})}
+}
+let flushing=false;
+async function flush(){
+  if(flushing||!pendN()||!pw){return}
+  if(!cloudOn){return}
+  flushing=true;const pk=pendSnap();cloud('שומר…');
+  try{const r=await call({ops:pk.ops,rev:-1});
+    if(r.ok){pendDone(pk);if(r.state){const ch=cloudIn(r.state);st=okSt(r.state);lp('invoices_state',JSON.stringify(st));if(ch===true){fill();render()}}cloudOk()}
+    else cloud('⚠️ השמירה בענן נכשלה: '+r.error+'. השינויים שמורים בטלפון','#c0392b');
+  }catch(e){cloud('📴 אין חיבור. השינויים שמורים בטלפון ויעלו לענן כשיחזור החיבור','#b4610e')}
+  finally{flushing=false;if(pendN()&&!pendT)pendT=setTimeout(flush,15000)}
+}
+/* מקבל מהענן את ההצעות, הפרויקטים ופרטי העסק. מה שעוד מחכה בתור נשאר בגרסה של הטלפון.
+   בפעם הראשונה בכל מכשיר: מעלה לענן את מה שיש בטלפון (מיזוג, בלי למחוק כלום). מחזיר true אם צריך סנכרון נוסף. */
+function cloudIn(s){
+  if(!Array.isArray(s.offers))return false;
+  if(lg('inv_cloud')!=='1'){
+    offers.forEach(o=>{if(!o.updated)o.updated=1;queue('o:'+o.id,{type:'offer',offer:o})});
+    projects.forEach(p=>{if(!p.updated)p.updated=1;queue('p:'+p.id,{type:'proj',proj:p})});
+    const B=JSON.parse(lg(OB)||'null');if(B&&!s.biz){biz.updated=biz.updated||1;queue('biz',{type:'biz',biz})}
+    let d=[];try{d=JSON.parse(lg('inv_off_imp')||'[]')}catch(e){}
+    if(d.length)queue('imp',{type:'imp',ids:d});
+    lp('inv_cloud','1');cloudOn=true;clearTimeout(pendT);return 'again';
+  }
+  cloudOn=true;
+  const merge=(L,loc,k)=>{const out=L.filter(x=>!pend[k+':'+x.id]).map(x=>x);
+    loc.forEach(x=>{const q=pend[k+':'+x.id];if(q&&q.type!=='del')out.push(x)});
+    return out.sort((a,b)=>(b.updated||0)-(a.updated||0))};
+  const before=JSON.stringify([offers,projects,biz]);
+  offers=merge(s.offers,offers,'o');projects=merge(s.projects,projects,'p');
+  if(s.biz&&!pend.biz)biz=Object.assign({name:'',phone:'',bid:'',terms:''},s.biz);
+  if(of)of=offers.find(z=>z.id===of.id)||null;if(pj)pj=projects.find(z=>z.id===pj.id)||null;
+  offers.forEach(o=>seen.o[o.id]=JSON.stringify(o));Object.keys(seen.o).forEach(id=>{if(!offers.some(o=>o.id===id))delete seen.o[id]});
+  projects.forEach(p=>seen.p[p.id]=JSON.stringify(p));Object.keys(seen.p).forEach(id=>{if(!projects.some(p=>p.id===id))delete seen.p[id]});
+  seen.b=JSON.stringify(biz);
+  lp(OK,JSON.stringify(offers));lp(PK, JSON.stringify(projects));lp(OB, JSON.stringify(biz));
+  return JSON.stringify([offers,projects,biz])!==before;
+}
+addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&pw)sync();else if(pendN())flush()});
+addEventListener('online',()=>{if(pw)sync()});
+setInterval(()=>{const a=document.activeElement;if(document.visibilityState==='visible'&&pw&&!pendN()&&!(a&&a.matches&&a.matches('input,textarea,select')))sync()},120000);
 async function login(){const v=$('pw').value.trim();if(!v)return;pw=v;$('pwErr').textContent='';if(await sync()){lp('inv_pw',v);$('pw').value=''}else if(!pw)$('pwErr').textContent='סיסמה שגויה (או שהסקריפט בגוגל עוד לא עודכן)'}
 
 /* ---------- חישובים ---------- */
@@ -261,7 +322,7 @@ function invToProj(iid,pid,quiet,only){
   if(p.lines.some(l=>l.src===iid)){if(!quiet){const m=$('fm_'+iid);if(m){m.className='msg';m.textContent='החשבונית הזו כבר בפרויקט'}}return false}
   const L=(i.items||[]).filter(it=>it.name&&(!only||only.includes(it.name))).map(it=>{const q=num(it.qty||1)||1,t=it.total!=null&&it.total!==''?num(it.total):q*num(it.unitPrice);return{name:it.name,qty:q,cost:String(r2(t/q/(1+VAT))),src:iid}});
   p.lines=p.lines.filter(l=>l.name||num(l.cost)).concat(L);p.updated=Date.now();
-  lp(PK,JSON.stringify(projects));if(!quiet)render();return true;
+  saveProj();if(!quiet)render();return true;
 }
 function docBtns(i){
   const b=[];
@@ -419,18 +480,21 @@ let offers=(()=>{try{const x=JSON.parse(lg(OK)||'[]');return Array.isArray(x)?x:
 let biz=(()=>{try{return Object.assign({name:'דני בן דוד',phone:'',bid:'',terms:'ההצעה בתוקף ל-14 יום. המחירים כוללים התקנה אלא אם צוין אחרת.'},JSON.parse(lg(OB)||'{}'))}catch(e){return{name:'דני בן דוד',phone:'',bid:'',terms:''}}})();
 let of=null,ofList=false;
 function newOffer(){const nums=offers.map(o=>/^\d+$/.test(o.no||'')?+o.no:0).filter(Boolean);let no;if(nums.length)no=String(Math.max(...nums)+1);else{const y=new Date().getFullYear(),n=offers.filter(o=>(o.no||'').startsWith(y+'-')).length+1;no=y+'-'+String(n).padStart(3,'0')}return{id:uid(),no,date:today(),cust:'',custPhone:'',title:'',m:30,notes:'',lines:[{name:'',qty:1,cost:'',m:'',price:''}]}}
-function saveOffers(){lp(OK,JSON.stringify(offers))}
+function saveOffers(){lp(OK,JSON.stringify(offers));track()}
 /* הצעות ש-Claude מכין מקבצים ששלחת: קובץ JSON בתיקיית המסמכים בדרייב, נקלט פעם אחת */
 const OFFER_FILES=['13pE-3lxVhcncPag8bCddAUG8t4c1URxy','1Fc6cVwlac4-p5VUPrLf5m-fsN_aw3dy7','1cv8smYvYa5mL4LMlIGpSaZLqbSIVxyrn','1Y4n0bvb3Jr_306B4K4jkjW3csIrVLihw','1MHJuhKJPDiLDEaKy_nafSyf9sHSlM97O','1vuK0KcljDqYRxA9KncyaRMpAW2rMp_IW','1DbDUbhkQoUtr5Vy3yNYH7UQJpoO7q3sG','1MxVo1wObWDE8-i-edQdL1zVsjZ0dbGsG','1lbf9nSR1rdPazFWDf-Jy3tO0dneVKjUI','1PU1P8gTdrNZqkkN_vU29mstjAsbXSlA2','1rc8OCAFqxqGNut2yxTEm2X8orWLYljki'];
 async function importOffers(){
   let done=[];try{done=JSON.parse(lg('inv_off_imp')||'[]')}catch(e){}
+  const fresh=cloudOn&&!done.length&&!(st.imp||[]).length;/* מכשיר חדש לפני שהטלפון העלה את הרשימה: רק הצעות, בלי לגעת בפרויקטים */
+  done=[...new Set(done.concat(st.imp||[]))];const before=done.length;
   let got=0;
   for(const id of OFFER_FILES){if(done.includes(id))continue;
     try{const r=await call({op:'file',fileId:id});if(!r.ok)continue;
       const bin=atob(r.data),u=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)u[k]=bin.charCodeAt(k);
       const d=JSON.parse(new TextDecoder().decode(u));
       (d.offers||[]).forEach(o=>{if(!offers.some(z=>z.id===o.id)){o.updated=Date.now();offers.unshift(o);got++}});
-      if(d.biz&&!biz.bid){biz=Object.assign(biz,d.biz);lp(OB,JSON.stringify(biz))}
+      if(d.biz&&!biz.bid){biz=Object.assign(biz,d.biz);saveBiz()}
+      if(fresh){done.push(id);continue}
       if(d.projAdd){/* להוסיף חשבונית לפרויקט הפעיל האחרון; מחכה עד שגם החשבונית וגם פרויקט קיימים */
         const P=projects.filter(p=>!p.done).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
         const ids=[].concat(d.projAdd.inv||[]);
@@ -439,7 +503,7 @@ async function importOffers(){
       }
       if(d.projExtra){/* תוספת הכנסה לפרויקט הפתוח האחרון */
         const P=projects.filter(p=>!p.done).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
-        if(!P)continue;P.extra=String(num(P.extra||0)+num(d.projExtra.amount));P.extraNote=d.projExtra.note||'';P.updated=Date.now();lp(PK,JSON.stringify(projects));got++;
+        if(!P)continue;P.extra=String(num(P.extra||0)+num(d.projExtra.amount));P.extraNote=d.projExtra.note||'';P.updated=Date.now();saveProj();got++;
       }
       if(d.projFix){/* מוצר מההצעה שנקנה בפועל: העלות מהחשבונית נכנסת לשורה של ההצעה במקום שורה כפולה */
         const P=projects.filter(p=>!p.done).sort((a,b)=>(b.updated||0)-(a.updated||0))[0];
@@ -449,12 +513,12 @@ async function importOffers(){
         (d.projFix.keys||[]).forEach(k=>{const K=norm(k);
           const has=l=>norm(l.name).split(' ').some(w=>w.startsWith(K));const L=P.lines.find(l=>l.src&&has(l)),O=P.lines.find(l=>!l.src&&has(l));
           if(L&&O){O.cost=L.cost;O.src=L.src;O.paid=L.name;P.lines.splice(P.lines.indexOf(L),1)}});
-        P.updated=Date.now();lp(PK,JSON.stringify(projects));got++;
+        P.updated=Date.now();saveProj();got++;
       }
       done.push(id);
     }catch(e){}
   }
-  lp('inv_off_imp',JSON.stringify(done));if(got){saveOffers();render()}
+  lp('inv_off_imp',JSON.stringify(done));if(cloudOn&&done.some(x=>!(st.imp||[]).includes(x)))queue('imp',{type:'imp',ids:done});if(got){saveOffers();render()}
 }
 function oCalc(o){
   let cost=0,net=0;
@@ -503,9 +567,9 @@ function vOfferList(){
   return `<div class="acts" style="justify-content:flex-start;margin:0 0 10px"><button class="btn p" onclick="of=newOffer();ofList=false;render()">➕ הצעת מחיר חדשה</button></div>
   ${L.length?`<div class="card" style="padding:4px 0">${L.map(o=>{const x=oCalc(o);return `<button class="pick" onclick="of=offers.find(z=>z.id==='${o.id}');ofList=false;render()"><span><b>${esc(o.cust||'ללא שם לקוח')}${o.title?' · '+esc(o.title):''}</b><small>מס׳ ${esc(o.no)} · ${fd(o.date)} · רווח ${money(x.profit)}</small></span><span class="n" style="font-weight:800">${money(x.total)}</span></button>`}).join('')}</div>`:'<div class="empty">עוד אין הצעות מחיר. לחץ ״הצעת מחיר חדשה״.</div>'}
   ${of&&offers.some(z=>z.id===of.id)?`<div class="acts"><button class="btn sm" onclick="oDup()">שכפול ההצעה האחרונה שפתחת</button><button class="btn sm" style="color:var(--bad)" onclick="if(delId==='of'){offers=offers.filter(z=>z.id!==of.id);saveOffers();of=null;delId=null}else delId='of';render()">${delId==='of'?'כן, למחוק את '+esc(of.no):'מחיקת ההצעה האחרונה שפתחת'}</button></div>`:''}
-  <div class="card" style="margin-top:12px"><h2>פרטי העסק שלך בהצעה</h2><div class="grid"><label>שם העסק<input value="${esc(biz.name)}" oninput="biz.name=this.value;lp(OB,JSON.stringify(biz))"></label><label>טלפון<input inputmode="tel" value="${esc(biz.phone)}" oninput="biz.phone=this.value;lp(OB,JSON.stringify(biz))"></label><label>ע.מ / ח.פ<input value="${esc(biz.bid)}" oninput="biz.bid=this.value;lp(OB,JSON.stringify(biz))"></label><label>כתובת<input value="${esc(biz.addr||'')}" oninput="biz.addr=this.value;lp(OB,JSON.stringify(biz))"></label><label>אימייל<input value="${esc(biz.email||'')}" oninput="biz.email=this.value;lp(OB,JSON.stringify(biz))"></label></div>
-  <label class="muted" style="display:block;margin-top:8px">תנאים קבועים בתחתית ההצעה<textarea style="direction:rtl;font-family:inherit;font-size:16px;min-height:60px" oninput="biz.terms=this.value;lp(OB,JSON.stringify(biz))">${esc(biz.terms)}</textarea></label>
-  <p class="muted" style="margin-top:6px">ההצעות נשמרות בטלפון הזה.</p></div>`;
+  <div class="card" style="margin-top:12px"><h2>פרטי העסק שלך בהצעה</h2><div class="grid"><label>שם העסק<input value="${esc(biz.name)}" oninput="biz.name=this.value;saveBiz()"></label><label>טלפון<input inputmode="tel" value="${esc(biz.phone)}" oninput="biz.phone=this.value;saveBiz()"></label><label>ע.מ / ח.פ<input value="${esc(biz.bid)}" oninput="biz.bid=this.value;saveBiz()"></label><label>כתובת<input value="${esc(biz.addr||'')}" oninput="biz.addr=this.value;saveBiz()"></label><label>אימייל<input value="${esc(biz.email||'')}" oninput="biz.email=this.value;saveBiz()"></label></div>
+  <label class="muted" style="display:block;margin-top:8px">תנאים קבועים בתחתית ההצעה<textarea style="direction:rtl;font-family:inherit;font-size:16px;min-height:60px" oninput="biz.terms=this.value;saveBiz()">${esc(biz.terms)}</textarea></label>
+  <p class="muted" style="margin-top:6px">ההצעות נשמרות בענן ומסונכרנות בכל המכשירים.</p></div>`;
 }
 /* ---------- פרויקטים: מה עלה לי מול כמה הלקוח משלם ----------
    פריטים: מהמוצרים שבחשבוניות (עם המחיר האחרון ששילמת) או חדשים עם מחיר. עלויות לפני מע״מ, כמו בהצעת המחיר.
@@ -514,7 +578,9 @@ const PK='inv_projects';
 let projects=(()=>{try{const x=JSON.parse(lg(PK)||'[]');return Array.isArray(x)?x:[]}catch(e){return[]}})();
 let pj=null,pjList=true;
 function newProj(){return{id:uid(),name:'',cust:'',date:today(),done:false,lines:[{name:'',qty:1,cost:''}],offerId:'',amount:'',amtVat:false,notes:''}}
-function pSave(){if(!pj)return;pj.updated=Date.now();const k=projects.findIndex(x=>x.id===pj.id);if(k<0)projects.unshift(pj);else projects[k]=pj;lp(PK,JSON.stringify(projects))}
+function pSave(){if(!pj)return;pj.updated=Date.now();const k=projects.findIndex(x=>x.id===pj.id);if(k<0)projects.unshift(pj);else projects[k]=pj;saveProj()}
+function saveProj(){lp(PK,JSON.stringify(projects));track()}
+function saveBiz(){biz.updated=Date.now();lp(OB,JSON.stringify(biz));track()}
 function pCalc(p){
   const cost=p.lines.reduce((s,l)=>s+(num(l.qty)||0)*num(l.cost),0);
   const o=p.offerId?offers.find(z=>z.id===p.offerId):null;
@@ -566,7 +632,7 @@ function vProj(){
   </div>${x.o?`<p class="muted" style="margin-top:6px">לפי הצעה ${esc(x.o.no)}: ${money(x.price)} לפני מע״מ (${money(x.price*(1+VAT))} כולל מע״מ)</p>`:''}</div>
   <div class="card"><h2>כמה הרווחתי</h2><div class="osum" id="psum">${pSum(x)}</div><div class="prof" id="pprof" style="${x.has&&x.profit<0?'color:var(--bad)':''}">${pProf(x)}</div>
   <label class="muted" style="display:block;margin-top:10px">הערות<textarea style="direction:rtl;font-family:inherit;font-size:16px;min-height:60px" oninput="pj.notes=this.value;pSave()">${esc(p.notes)}</textarea></label>
-  <div class="acts"><button class="btn sm" style="color:var(--bad)" onclick="if(delId==='pj'){projects=projects.filter(z=>z.id!==pj.id);lp(PK,JSON.stringify(projects));pj=null;pjList=true;delId=null}else delId='pj';render()">${delId==='pj'?'כן, למחוק את הפרויקט':'🗑️ מחיקת הפרויקט'}</button></div></div>`;
+  <div class="acts"><button class="btn sm" style="color:var(--bad)" onclick="if(delId==='pj'){projects=projects.filter(z=>z.id!==pj.id);saveProj();pj=null;pjList=true;delId=null}else delId='pj';render()">${delId==='pj'?'כן, למחוק את הפרויקט':'🗑️ מחיקת הפרויקט'}</button></div></div>`;
 }
 function vProjList(){
   const L=projects.slice().sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.updated||0)-(a.updated||0));
@@ -599,6 +665,7 @@ function oPrint(){const o=of,x=oCalc(o);const rows=o.lines.map((l,k)=>({l,r:x.L[
 
 $('tabs').onclick=e=>{const b=e.target.closest('.tab');if(!b)return;view=b.dataset.v;delId=null;if(view==='offer'&&!of)ofList=true;if(view==='proj'&&!pj)pjList=true;if(view!=='add')draft=null;render()};
 ['fy','fm','fc'].forEach(id=>$(id).onchange=render);$('fs').oninput=()=>{pick=null;render()};
+offers.forEach(o=>seen.o[o.id]=JSON.stringify(o));projects.forEach(p=>seen.p[p.id]=JSON.stringify(p));seen.b=JSON.stringify(biz);
 fill();render();sync();
 </script>
 <script src="presence.js" defer></script><script>addEventListener('load',()=>{try{dbdPresence('invoices')}catch(e){}})</script>
