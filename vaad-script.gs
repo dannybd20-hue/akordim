@@ -163,3 +163,5 @@ function decide_(d) {
 
 // להרצה ידנית מהעורך פעם אחת: מאשר את ההרשאה לשלוח מייל
 function testMail() { MailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'ועד הבית: בדיקת מייל', 'עובד ✓'); }
+
+function resetFails() { CacheService.getScriptCache().remove('fails'); }
